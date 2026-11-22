@@ -38,6 +38,7 @@ u32 *clean_frame_buffer = NULL;
 u32 *overlay_frame_buffer = NULL;
 s32 *scale_x_map = NULL;
 RendererPlex *current_renderer = NULL;
+persist FrameInfo current_frame_info = { -1, AV_NOPTS_VALUE, 0, 0, 0.0 };
 
 bool is_dragging = false, is_panning = false, needs_paused_redraw = true;
 bool split_selection_redraw_pending = false;
@@ -156,6 +157,14 @@ void
 operations_set_fullscreen (bool enabled)
 {
   fullscreen = enabled;
+}
+
+void
+operations_set_paused_frame_info (const FrameInfo *frame_info)
+{
+  assert (frame_info != NULL);
+
+  current_frame_info = *frame_info;
 }
 
 void
@@ -297,28 +306,47 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
 }
 
 local void
-draw_font_sample (RendererPlex *renderer)
+draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
 {
-  const char sample[] = "Test:A123 ABC";
+  char text[128];
   s32 i, x, scale;
+
+  assert (frame_info != NULL);
+  if (frame_info->frame_number < 0)
+    return;
+
+  if (frame_info->pts == AV_NOPTS_VALUE)
+    snprintf (text, sizeof (text),
+              "Frame: %lld PTS: N/A Resolution: %dx%d FPS: %.2f",
+              (long long)frame_info->frame_number, frame_info->width,
+              frame_info->height, frame_info->frame_rate);
+  else
+    snprintf (text, sizeof (text),
+              "Frame: %lld PTS: %lld Resolution: %dx%d FPS: %.2f",
+              (long long)frame_info->frame_number, (long long)frame_info->pts,
+              frame_info->width, frame_info->height, frame_info->frame_rate);
 
   scale = 2;
   x = 8;
-  for (i = 0; sample[i] != '\0'; ++i)
+  for (i = 0; text[i] != '\0'; ++i)
     {
-      draw_character (sample[i], x, 8, scale, 0xFFFFFFFF, renderer);
+      draw_character (text[i], x, 8, scale, 0xFFFFFFFF, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 }
 
 void
 operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
-                       const OperationsRenderState *state)
+                       const OperationsRenderState *state,
+                       const FrameInfo *frame_info)
 {
   assert (state != NULL);
+  assert (frame_info != NULL);
 
   if (!clean_frame_buffer || !renderer)
     return;
+
+  current_frame_info = *frame_info;
 
   memcpy (overlay_frame_buffer, clean_frame_buffer,
           (u64)renderer->w * renderer->h * sizeof (u32));
@@ -333,7 +361,7 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                       state->zoom_x, state->zoom_y, state->zoom_w,
                       state->zoom_h, renderer->image_buffer, renderer->w,
                       renderer->h, pool);
-  draw_font_sample (renderer);
+  draw_frame_info (renderer, frame_info);
   if (state->is_dragging)
     draw_selection_box (state->drag_start_x, state->drag_start_y,
                         state->drag_cur_x, state->drag_cur_y, renderer);
@@ -344,13 +372,14 @@ operations_render_frame (const RendererPlex *source,
                          const AVMotionVector *motion_vectors,
                          s32 motion_vector_count, RendererPlex *destination,
                          RendererPool *pool,
-                         const OperationsRenderState *state)
+                         const OperationsRenderState *state,
+                         const FrameInfo *frame_info)
 {
   RendererPlex overlay_source;
   u32 *source_buffer;
 
   assert (source != NULL && destination != NULL && state != NULL
-          && motion_vector_count >= 0
+          && frame_info != NULL && motion_vector_count >= 0
           && (motion_vectors != NULL || motion_vector_count == 0));
 
   source_buffer = source->image_buffer;
@@ -369,7 +398,7 @@ operations_render_frame (const RendererPlex *source,
                       state->zoom_y, state->zoom_w, state->zoom_h,
                       destination->image_buffer, destination->w,
                       destination->h, pool);
-  draw_font_sample (destination);
+  draw_frame_info (destination, frame_info);
   if (state->is_dragging)
     draw_selection_box (state->drag_start_x, state->drag_start_y,
                         state->drag_cur_x, state->drag_cur_y, destination);
@@ -441,7 +470,7 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h, cur.x,
                       cur.y, cur.w, cur.h, renderer->image_buffer, renderer->w,
                       renderer->h, NULL);
-  draw_font_sample (renderer);
+  draw_frame_info (renderer, &current_frame_info);
   if (split_screen_is_enabled ())
     {
       memcpy (overlay_frame_buffer, renderer->image_buffer,

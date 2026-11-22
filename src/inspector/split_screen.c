@@ -631,6 +631,7 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
 {
   FrameQueueFrame frame;
   OperationsRenderState render_state;
+  FrameInfo frame_info;
   s32 result;
 
   platform_mutex_lock (&playback->state_mutex);
@@ -657,10 +658,16 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
       return result;
     }
 
-  operations_render_frame (frame.renderer, frame.motion_vectors,
-                           frame.motion_vector_count,
-                           playback->split_render_targets[pane],
-                           &playback->renderer_pool, &render_state);
+  frame_info = (FrameInfo){
+    frame.frame_number,
+    video_frame_timestamp (playback->video, frame.frame_number),
+    playback->video->codec->width, playback->video->codec->height,
+    1000.0 / playback->frame_duration_ms
+  };
+  operations_render_frame (
+      frame.renderer, frame.motion_vectors, frame.motion_vector_count,
+      playback->split_render_targets[pane], &playback->renderer_pool,
+      &render_state, &frame_info);
 
   platform_mutex_lock (&playback->state_mutex);
   if (!playback->stopping && split_screen_is_enabled ())
@@ -672,7 +679,10 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
       playback->frame_ready = true;
       playback->has_frame = true;
       if (pane == split_screen_get_selected_pane ())
-        playback->current_frame_number = frame_number;
+        {
+          playback->current_frame_number = frame_number;
+          operations_set_paused_frame_info (&frame_info);
+        }
       playback->result = 0;
     }
   playback->render_in_progress = false;

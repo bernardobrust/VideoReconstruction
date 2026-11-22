@@ -230,6 +230,7 @@ systems_thread (void *arg)
   InspectorPlayback *playback;
   FrameQueueFrame frame = { 0 };
   OperationsRenderState render_state;
+  FrameInfo frame_info;
   f64 next_frame, speed, now;
   bool stopping, stepping, from_history, has_frame, first_frame,
       seek_frame_ready;
@@ -463,8 +464,14 @@ systems_thread (void *arg)
       operations_on_frame_decoded (playback->render_target,
                                    frame.motion_vectors,
                                    frame.motion_vector_count);
+      frame_info = (FrameInfo){
+        frame.frame_number,
+        video_frame_timestamp (playback->video, frame.frame_number),
+        playback->video->codec->width, playback->video->codec->height,
+        1000.0 / playback->frame_duration_ms
+      };
       operations_apply_zoom (playback->render_target, &playback->renderer_pool,
-                             &render_state);
+                             &render_state, &frame_info);
 
       platform_mutex_lock (&playback->state_mutex);
 

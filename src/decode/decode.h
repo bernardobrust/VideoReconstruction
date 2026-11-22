@@ -34,4 +34,5 @@ void video_share_frame_timestamps (VideoPlex *video_plex,
 s32 decode_next_frame (VideoPlex *video_plex, RendererPlex *renderer);
 s32 decode_seek_to_frame (VideoPlex *video_plex, s64 frame_number);
 s64 video_frame_number_from_timestamp (VideoPlex *video_plex, s64 timestamp);
+s64 video_frame_timestamp (VideoPlex *video_plex, s64 frame_number);
 void video_record_frame_timestamp (VideoPlex *video_plex, s64 frame_number);

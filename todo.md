@@ -102,7 +102,7 @@ Should we test the rendering primitives?
 - [x] Hide data overlay
 - [x] Restart video
 - [x] Scale/downscale video to a given WxH
-- [ ] Frame information (requires fonts working)
+- [x] Frame information (requires fonts working)
 - [x] Render motion vectors on top of the frame
 - [x] Render motion vectors per block (a.k.a. highlight the block)
 - [x] Modify vector color based on magnitude (better than scaling the arrow)

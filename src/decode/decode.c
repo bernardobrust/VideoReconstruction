@@ -350,6 +350,25 @@ video_frame_number_from_timestamp (VideoPlex *video_plex, s64 timestamp)
   return frame_number;
 }
 
+s64
+video_frame_timestamp (VideoPlex *video_plex, s64 frame_number)
+{
+  s64 timestamp;
+
+  assert (video_plex != NULL && frame_number >= 0 && frame_number <= INT32_MAX
+          && video_plex->timestamp_mutex != NULL);
+
+  platform_mutex_lock (video_plex->timestamp_mutex);
+  if (frame_number < video_plex->frame_timestamps->len)
+    timestamp = *(s64 *)dyn_arr_get (video_plex->frame_timestamps,
+                                     (s32)frame_number);
+  else
+    timestamp = AV_NOPTS_VALUE;
+  platform_mutex_unlock (video_plex->timestamp_mutex);
+
+  return timestamp;
+}
+
 void
 video_record_frame_timestamp (VideoPlex *video_plex, s64 frame_number)
 {

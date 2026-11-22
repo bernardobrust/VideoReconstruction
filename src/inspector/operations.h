@@ -12,6 +12,13 @@ extern bool paused;
 
 typedef struct
 {
+  s64 frame_number, pts;
+  s32 width, height;
+  f64 frame_rate;
+} FrameInfo;
+
+typedef struct
+{
   // Source-image crop used by the render worker
   s32 zoom_x, zoom_y, zoom_w, zoom_h;
   // Selection rectangle in display coordinates
@@ -28,6 +35,7 @@ u64 operations_memory_required (s32 w, s32 h);
 // Initialize operation buffers and the base zoom level
 void operations_init (RendererPlex *renderer, Arena *arena);
 void operations_set_fullscreen (bool enabled);
+void operations_set_paused_frame_info (const FrameInfo *frame_info);
 
 // Save a decoded frame and its motion vectors for rendering
 void operations_on_frame_decoded (RendererPlex *renderer,
@@ -37,12 +45,14 @@ void operations_on_frame_decoded (RendererPlex *renderer,
 void operations_get_render_state (OperationsRenderState *state, s32 pane);
 // Render a frame using the captured crop and overlay settings
 void operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
-                            const OperationsRenderState *state);
+                            const OperationsRenderState *state,
+                            const FrameInfo *frame_info);
 void operations_render_frame (const RendererPlex *source,
                               const AVMotionVector *motion_vectors,
                               s32 motion_vector_count,
                               RendererPlex *destination, RendererPool *pool,
-                              const OperationsRenderState *state);
+                              const OperationsRenderState *state,
+                              const FrameInfo *frame_info);
 void operations_draw_selection_box (RendererPlex *renderer, s32 pane);
 // Redraw and present the current frame when paused state changes
 void operations_render_paused (PlatformState *platform_state,
