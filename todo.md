@@ -26,7 +26,7 @@ We'll add a lot more stuff here as the project advances
 
 - [x] Write a draft for the paper
 - [x] Update/Improve the paper
-- [ ] Define a file format for the data
+- [ ] Define a file format for the data (draft at `docs/export_format.md`)
 - [ ] Add the paper (after it gets approved)
 
 ### Build System
@@ -38,8 +38,7 @@ We'll add a lot more stuff here as the project advances
 - [x] Modified library integration for Windows
 - [x] Modified library integration for GNU + Linux (I'll likely do this from a native machine to make sure every step works)
 - [ ] Check the compilation flags of the libraries, optimize as much as possible
-- [ ] Get testing data (I have some mock videos, but we'll need more later)
-- [ ] Translation units of `shared` and individual projects via inclusion of `.c` files
+- [ ] Get testing data (For test fixtures)
 
 ### Performance
 - [x] Separate threads for rendering and video decoding
@@ -63,14 +62,12 @@ We won't need audio for this project
 ### Math Library
 - [x] Basic utilities (clamp, round, fast operations, etc.)
 - [x] Tests for basic utilities
-- [ ] ...
 
 ### Data Structures
 - [x] Dynamic array
 - [x] Dynamic array tests
 - [x] Move tests to separate testing file for shared code
 - [x] Arena + tests
-- [ ] Add others later as needed ...
 
 ### Renderer (CPU / software renderer)
 Should we test the rendering primitives?
@@ -87,7 +84,7 @@ Should we test the rendering primitives?
 - [ ] Draw text (baked font into a `.h` file)
 - [x] Draw frame of a video
 - [x] Draw transparent rectangle on top of frame (and arrow)
-- [ ] Scale video resolution to pane dimensions
+- [x] Scale video resolution to pane dimensions
 - [ ] Make UI fit well in the window (responsive measures)
 
 ### Systems
@@ -118,6 +115,7 @@ Should we test the rendering primitives?
 - [x] Config file with preferences (such as video cache size)
 - [x] Export data to file (plaintext)
 - [ ] Export and inspect at the same time
+- [ ] Command pallet
 
 ### Extra
 - [ ] Data analysis
