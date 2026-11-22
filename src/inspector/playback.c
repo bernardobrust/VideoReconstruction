@@ -383,11 +383,12 @@ systems_thread (void *arg)
                 {
                   if (from_history)
                     {
+                      frame_queue_history_release (&playback->decoded_frames,
+                                                   frame);
+                      from_history = false;
                       if (!frame_queue_history_move (&playback->decoded_frames,
                                                      -1, &frame))
                         {
-                          frame_queue_history_release (
-                              &playback->decoded_frames, frame);
                           playback_request_backward_seek (playback);
                           goto next_iteration;
                         }

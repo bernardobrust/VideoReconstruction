@@ -378,6 +378,9 @@ frame_queue_test_shared_cache (void)
   assert_equal (0, frame_queue_history_find (&queue, 30, &found));
   assert_equal (30, found.renderer->image_buffer[0]);
   frame_queue_history_release (&queue, found);
+  assert_equal (0, frame_queue_history_select (&queue, 20, &found));
+  assert_false (queue.history_pinned[found.index]);
+  frame_queue_history_release (&queue, found);
 
   assert_true (frame_queue_acquire_cache_write (&queue, &frame));
   frame.renderer->image_buffer[0] = 999;
@@ -427,6 +430,39 @@ frame_queue_test_shared_cache_transition (void)
   retrieve_results ();
 }
 
+local void
+frame_queue_test_shared_cache_multiple_readers (void)
+{
+  start_test_suite ("Frame queue: cache slots stay live for every reader");
+
+  Arena arena = { 0 };
+  FrameQueue queue;
+  FrameQueueFrame frame, first_reader, second_reader;
+  arena_init (&arena, 64 * 1024);
+  frame_queue_init (&queue, &arena, 1, 1, 2);
+  frame_queue_prepare_shared_cache (&queue);
+
+  assert_true (frame_queue_acquire_cache_write (&queue, &frame));
+  frame_queue_set_frame_number (&queue, &frame, 7);
+  frame_queue_publish_history (&queue, frame);
+  assert_equal (0, frame_queue_history_find (&queue, 7, &first_reader));
+  assert_equal (0, frame_queue_history_find (&queue, 7, &second_reader));
+  assert_equal (2, queue.history_readers[frame.index]);
+
+  frame_queue_clear (&queue);
+  frame_queue_history_release (&queue, first_reader);
+  assert_true (queue.occupied[frame.index]);
+  assert_equal (1, queue.history_readers[frame.index]);
+  frame_queue_history_release (&queue, second_reader);
+  assert_false (queue.occupied[frame.index]);
+
+  frame_queue_stop (&queue);
+  frame_queue_destroy (&queue);
+  arena_release (&arena);
+
+  retrieve_results ();
+}
+
 void
 threading_all_tests (void)
 {
@@ -441,6 +477,7 @@ threading_all_tests (void)
   frame_queue_test_seeded_history ();
   frame_queue_test_shared_cache ();
   frame_queue_test_shared_cache_transition ();
+  frame_queue_test_shared_cache_multiple_readers ();
   renderer_pool_test ();
 
   end_group ();

@@ -11,7 +11,7 @@ typedef struct
   s32 *ready_indices;
   s32 *history_indices;
   bool *occupied, *history_pinned;
-  bool *history_reading;
+  s32 *history_readers;
   AVMotionVector **motion_vectors;
   s32 *motion_vector_counts, *motion_vector_capacities;
   s64 *frame_numbers;

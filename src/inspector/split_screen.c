@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stdio.h>
 
 #include "basic.h"
 #include "decode.h"
@@ -59,7 +60,7 @@ split_decoder_worker (void *arg)
   s64 target_frame, decoded_frame;
   u64 generation;
   s32 pane, result;
-  bool seek, frame_acquired;
+  bool seek, frame_acquired, restarted_from_start;
 
   decoder = arg;
   playback = decoder->playback;
@@ -87,6 +88,7 @@ split_decoder_worker (void *arg)
       decoder->result = 0;
       seek = decoder->next_frame_number < 0
              || target_frame < decoder->next_frame_number;
+      restarted_from_start = false;
       platform_mutex_unlock (&playback->state_mutex);
 
       result = frame_queue_history_find (&playback->decoded_frames,
@@ -101,7 +103,10 @@ split_decoder_worker (void *arg)
                        : -1;
           frame_acquired = result == 0;
           if (result == 0 && seek)
-            result = decode_seek_to_frame (decoder->video, target_frame);
+            {
+              decoder->next_frame_number = -1;
+              result = decode_seek_to_frame (decoder->video, target_frame);
+            }
 
           while (result == 0)
             {
@@ -122,8 +127,22 @@ split_decoder_worker (void *arg)
                 {
                   if (decoder->next_frame_number < 0)
                     {
-                      result = -1;
-                      break;
+                      if (restarted_from_start)
+                        {
+                          result = -1;
+                          break;
+                        }
+
+                      // A seek can land on a frame whose timestamp is not in
+                      // the shared table yet. Restart from frame zero so the
+                      // fallback counter has a known origin
+                      result = decode_seek_to_frame (decoder->video, 0);
+                      if (result != 0)
+                        break;
+
+                      decoder->next_frame_number = 0;
+                      restarted_from_start = true;
+                      continue;
                     }
                   decoded_frame = decoder->next_frame_number;
                   video_record_frame_timestamp (decoder->video, decoded_frame);
@@ -154,7 +173,7 @@ split_decoder_worker (void *arg)
                       result = 0;
                     }
                   else
-                    result = 1;
+                    result = -2;
                   break;
                 }
             }
@@ -165,7 +184,9 @@ split_decoder_worker (void *arg)
 
       platform_mutex_lock (&playback->state_mutex);
       decoder->busy = false;
-      if (result < 0 || result == 1)
+      if ((result < 0 || result == 1)
+          && (!decoder->request_pending
+              || decoder->requested_generation == generation))
         decoder->result = result;
       platform_condition_broadcast (&playback->state_changed);
       platform_mutex_unlock (&playback->state_mutex);
@@ -606,7 +627,16 @@ split_screen_request_decode (InspectorPlayback *playback, s32 pane,
 
   decoder = &playback->split_decoders[pane];
   if (decoder->result < 0)
-    result = decoder->result;
+    {
+      fprintf (stderr,
+               "Split-screen decoder %d failed on frame %lld (error %d); "
+               "pausing playback\n",
+               pane, (long long)frame_number, decoder->result);
+      decoder->result = 0;
+      decoder->next_frame_number = -1;
+      split_screen_cancel_future_frame (pane, frame_number);
+      timeline_pause ();
+    }
   else if (split_screen_is_enabled () && frame_number >= 0
            && (!decoder->request_pending
                || decoder->requested_frame_number != frame_number
@@ -803,10 +833,17 @@ split_screen_update_playback (InspectorPlayback *playback, f64 *next_frame)
 
                   if (playback->split_decoders[pane].result < 0)
                     {
-                      result = playback->split_decoders[pane].result;
-                      platform_mutex_unlock (&playback->state_mutex);
-
-                      return result;
+                      fprintf (stderr,
+                               "Split-screen decoder %d failed on frame "
+                               "%lld (error %d); pausing playback\n",
+                               pane, (long long)frame_numbers[pane],
+                               playback->split_decoders[pane].result);
+                      playback->split_decoders[pane].result = 0;
+                      playback->split_decoders[pane].next_frame_number = -1;
+                      split_screen_cancel_future_frame (pane,
+                                                        frame_numbers[pane]);
+                      timeline_pause ();
+                      continue;
                     }
                   if (playback->split_decoders[pane].result == 1)
                     {

@@ -18,7 +18,7 @@ frame_queue_memory_required (s32 w, s32 h, s32 capacity)
   metadata = 256 + (u64)capacity * sizeof (RendererPlex)
              + (u64)capacity * sizeof (s32) + (u64)capacity * sizeof (bool)
              + (u64)capacity * sizeof (bool) + (u64)capacity * sizeof (s32)
-             + (u64)capacity * sizeof (bool)
+             + (u64)capacity * sizeof (s32)
              + (u64)capacity * sizeof (AVMotionVector *)
              + (u64)capacity * sizeof (s64) + (u64)capacity * sizeof (s32) * 2;
   frame_bytes = (u64)w * (u64)h * sizeof (u32);
@@ -40,10 +40,9 @@ frame_queue_capacity_for_bytes (s32 w, s32 h, u64 byte_budget)
   assert ((u64)w <= UINT64_MAX / (u64)h / sizeof (u32));
 
   per_frame = (u64)w * (u64)h * sizeof (u32);
-  overhead_per_frame = sizeof (RendererPlex) + sizeof (s32) * 4
-                       + sizeof (bool) * 2 + sizeof (AVMotionVector *);
-  overhead_per_frame += sizeof (s64);
-  overhead_per_frame += sizeof (bool);
+  overhead_per_frame = sizeof (RendererPlex) + sizeof (s32) * 5
+                       + sizeof (bool) * 2 + sizeof (AVMotionVector *)
+                       + sizeof (s64);
 
   if (byte_budget <= 256 || per_frame > UINT64_MAX - overhead_per_frame)
     return 1;
@@ -93,9 +92,8 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
       arena, (u64)capacity * sizeof (*queue->occupied), _Alignof (bool));
   queue->history_pinned = arena_alloc (
       arena, (u64)capacity * sizeof (*queue->history_pinned), _Alignof (bool));
-  queue->history_reading
-      = arena_alloc (arena, (u64)capacity * sizeof (*queue->history_reading),
-                     _Alignof (bool));
+  queue->history_readers = arena_alloc (
+      arena, (u64)capacity * sizeof (*queue->history_readers), _Alignof (s32));
   queue->motion_vectors
       = arena_alloc (arena, (u64)capacity * sizeof (*queue->motion_vectors),
                      _Alignof (AVMotionVector *));
@@ -110,7 +108,7 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
 
   assert (queue->frames != NULL && queue->ready_indices != NULL
           && queue->history_indices != NULL && queue->occupied != NULL
-          && queue->history_pinned != NULL && queue->history_reading != NULL
+          && queue->history_pinned != NULL && queue->history_readers != NULL
           && queue->motion_vectors != NULL && queue->frame_numbers != NULL
           && queue->motion_vector_counts != NULL
           && queue->motion_vector_capacities != NULL);
@@ -118,8 +116,8 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   memset (queue->occupied, 0, (u64)capacity * sizeof (*queue->occupied));
   memset (queue->history_pinned, 0,
           (u64)capacity * sizeof (*queue->history_pinned));
-  memset (queue->history_reading, 0,
-          (u64)capacity * sizeof (*queue->history_reading));
+  memset (queue->history_readers, 0,
+          (u64)capacity * sizeof (*queue->history_readers));
   memset (queue->motion_vectors, 0,
           (u64)capacity * sizeof (*queue->motion_vectors));
   memset (queue->motion_vector_counts, 0,
@@ -168,7 +166,8 @@ frame_queue_evict_oldest_history (FrameQueue *queue)
     return false;
 
   index = queue->history_indices[queue->history_head];
-  if (queue->history_pinned[index] || queue->history_reading[index])
+  if ((!queue->shared_cache_mode && queue->history_pinned[index])
+      || queue->history_readers[index] > 0)
     return false;
 
   queue->occupied[index] = false;
@@ -222,7 +221,7 @@ frame_queue_acquire_write_internal (FrameQueue *queue, FrameQueueFrame *frame,
               // queue mutex
               queue->occupied[i] = true;
               queue->history_pinned[i] = false;
-              queue->history_reading[i] = false;
+              queue->history_readers[i] = 0;
               frame->index = i;
               frame->renderer = &queue->frames[i];
               frame->motion_vectors = queue->motion_vectors[i];
@@ -326,7 +325,7 @@ frame_queue_clear (FrameQueue *queue)
       index
           = queue
                 ->history_indices[(queue->history_head + i) % queue->capacity];
-      if (!queue->history_reading[index])
+      if (queue->history_readers[index] == 0)
         {
           queue->occupied[index] = false;
           queue->history_pinned[index] = false;
@@ -496,7 +495,7 @@ frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame)
   queue->history_indices[tail] = frame.index;
   ++queue->history_count;
   queue->history_pinned[frame.index] = false;
-  queue->history_reading[frame.index] = false;
+  queue->history_readers[frame.index] = 0;
 
   platform_mutex_unlock (&queue->mutex);
 }
@@ -627,11 +626,10 @@ frame_queue_history_move (FrameQueue *queue, s32 direction,
                 ->history_indices[(queue->history_head + queue->history_cursor)
                                   % queue->capacity];
       queue->history_pinned[previous_index] = false;
-      queue->history_reading[previous_index] = false;
     }
 
   queue->history_cursor = next_cursor;
-  queue->history_pinned[index] = true;
+  queue->history_pinned[index] = !queue->shared_cache_mode;
   frame->index = index;
   frame->renderer = &queue->frames[index];
   frame->motion_vectors = queue->motion_vectors[index];
@@ -640,7 +638,8 @@ frame_queue_history_move (FrameQueue *queue, s32 direction,
   frame->generation = queue->generation;
   frame->was_taken = false;
   frame->from_history = true;
-  queue->history_reading[index] = true;
+  assert (queue->history_readers[index] < INT32_MAX);
+  ++queue->history_readers[index];
 
   platform_mutex_unlock (&queue->mutex);
   return true;
@@ -683,16 +682,16 @@ frame_queue_history_access (FrameQueue *queue, s64 frame_number,
                                                 + queue->history_cursor)
                                                % queue->capacity];
                   queue->history_pinned[previous_index] = false;
-                  queue->history_reading[previous_index] = false;
                 }
 
               if (select_cursor)
                 {
                   queue->history_cursor = i;
-                  queue->history_pinned[index] = true;
+                  queue->history_pinned[index] = !queue->shared_cache_mode;
                 }
 
-              queue->history_reading[index] = true;
+              assert (queue->history_readers[index] < INT32_MAX);
+              ++queue->history_readers[index];
               frame->index = index;
               frame->renderer = &queue->frames[index];
               frame->motion_vectors = queue->motion_vectors[index];
@@ -747,18 +746,22 @@ frame_queue_history_release (FrameQueue *queue, FrameQueueFrame frame)
 
   if (frame.generation != queue->generation)
     {
-      queue->occupied[frame.index] = false;
-      queue->history_pinned[frame.index] = false;
-      queue->history_reading[frame.index] = false;
+      assert (queue->history_readers[frame.index] > 0);
+      --queue->history_readers[frame.index];
+      if (queue->history_readers[frame.index] == 0)
+        {
+          queue->occupied[frame.index] = false;
+          queue->history_pinned[frame.index] = false;
+          platform_condition_signal (&queue->slot_available);
+        }
 
-      platform_condition_signal (&queue->slot_available);
       platform_mutex_unlock (&queue->mutex);
       return;
     }
 
-  assert (queue->history_reading[frame.index]);
+  assert (queue->history_readers[frame.index] > 0);
 
-  queue->history_reading[frame.index] = false;
+  --queue->history_readers[frame.index];
 
   platform_condition_broadcast (&queue->slot_available);
   platform_mutex_unlock (&queue->mutex);
