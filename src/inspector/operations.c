@@ -296,6 +296,21 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
   state->is_dragging = state->is_dragging && !split_screen_is_enabled ();
 }
 
+local void
+draw_font_sample (RendererPlex *renderer)
+{
+  const char sample[] = "Test:A123 ABC";
+  s32 i, x, scale;
+
+  scale = 2;
+  x = 8;
+  for (i = 0; sample[i] != '\0'; ++i)
+    {
+      draw_character (sample[i], x, 8, scale, 0xFFFFFFFF, renderer);
+      x += RENDERER_FONT_5X7_ADVANCE * scale;
+    }
+}
+
 void
 operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                        const OperationsRenderState *state)
@@ -318,6 +333,7 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                       state->zoom_x, state->zoom_y, state->zoom_w,
                       state->zoom_h, renderer->image_buffer, renderer->w,
                       renderer->h, pool);
+  draw_font_sample (renderer);
   if (state->is_dragging)
     draw_selection_box (state->drag_start_x, state->drag_start_y,
                         state->drag_cur_x, state->drag_cur_y, renderer);
@@ -353,6 +369,7 @@ operations_render_frame (const RendererPlex *source,
                       state->zoom_y, state->zoom_w, state->zoom_h,
                       destination->image_buffer, destination->w,
                       destination->h, pool);
+  draw_font_sample (destination);
   if (state->is_dragging)
     draw_selection_box (state->drag_start_x, state->drag_start_y,
                         state->drag_cur_x, state->drag_cur_y, destination);
@@ -424,6 +441,7 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h, cur.x,
                       cur.y, cur.w, cur.h, renderer->image_buffer, renderer->w,
                       renderer->h, NULL);
+  draw_font_sample (renderer);
   if (split_screen_is_enabled ())
     {
       memcpy (overlay_frame_buffer, renderer->image_buffer,

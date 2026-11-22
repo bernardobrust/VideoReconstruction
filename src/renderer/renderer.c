@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "basic.h"
+#include "font_5x7.h"
 #include "performance.h"
 #include "renderer.h"
 #include "renderer_internal.h"
@@ -114,6 +115,97 @@ draw_hline (s32 x0, s32 x1, s32 y, u32 color, RendererPlex *renderer)
   width = x1 - x0 + 1;
   renderer_fill_rectangle (renderer->image_buffer + y * renderer->w + x0,
                            renderer->w, width, 1, color);
+}
+
+local const u8 *
+renderer_font_glyph_5x7 (char character)
+{
+  persist const u8 space[7] = { 0 };
+  persist const u8 colon[7] = { 0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00 };
+  persist const u8 dash[7] = { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 };
+  persist const u8 period[7] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C };
+  persist const u8 slash[7] = { 0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x10 };
+  persist const u8 underscore[7]
+      = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1F };
+  persist const u8 plus[7] = { 0x00, 0x04, 0x04, 0x1F, 0x04, 0x04, 0x00 };
+
+  if (character >= '0' && character <= '9')
+    return renderer_font_digits_5x7[character - '0'];
+  if (character >= 'A' && character <= 'Z')
+    return renderer_font_upper_5x7[character - 'A'];
+  if (character >= 'a' && character <= 'z')
+    return renderer_font_lower_5x7[character - 'a'];
+
+  switch (character)
+    {
+    case ' ':
+      return space;
+    case ':':
+      return colon;
+    case '-':
+      return dash;
+    case '.':
+      return period;
+    case '/':
+      return slash;
+    case '_':
+      return underscore;
+    case '+':
+      return plus;
+    default:
+      return NULL;
+    }
+}
+
+void
+draw_character (char character, s32 x, s32 y, s32 scale, u32 color,
+                RendererPlex *renderer)
+{
+  const u8 *glyph;
+  s64 x0, x1, y0, y1;
+  s32 row, column, end_column, draw_y;
+
+  assert (renderer != NULL && scale > 0);
+  glyph = renderer_font_glyph_5x7 (character);
+  assert (glyph != NULL);
+  if (glyph == NULL)
+    return;
+
+  for (row = 0; row < RENDERER_FONT_5X7_HEIGHT; ++row)
+    {
+      column = 0;
+      while (column < RENDERER_FONT_5X7_WIDTH)
+        {
+          while (column < RENDERER_FONT_5X7_WIDTH
+                 && !(glyph[row] & (1u << (4 - column))))
+            ++column;
+          if (column == RENDERER_FONT_5X7_WIDTH)
+            break;
+
+          end_column = column + 1;
+          while (end_column < RENDERER_FONT_5X7_WIDTH
+                 && (glyph[row] & (1u << (4 - end_column))))
+            ++end_column;
+
+          x0 = (s64)x + (s64)column * scale;
+          x1 = (s64)x + (s64)end_column * scale - 1;
+          y0 = (s64)y + (s64)row * scale;
+          y1 = y0 + scale - 1;
+          if (x1 >= 0 && x0 < renderer->w && y1 >= 0 && y0 < renderer->h)
+            {
+              x0 = MAX (x0, 0);
+              x1 = MIN (x1, renderer->w - 1);
+              draw_y = (s32)MAX (y0, 0);
+              while (draw_y <= MIN (y1, renderer->h - 1))
+                {
+                  draw_hline ((s32)x0, (s32)x1, draw_y, color, renderer);
+                  ++draw_y;
+                }
+            }
+
+          column = end_column;
+        }
+    }
 }
 
 // Standard shapes

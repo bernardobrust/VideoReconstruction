@@ -104,6 +104,59 @@ renderer_test_colors (void)
 }
 
 static void
+renderer_assert_character (char character, const u8 glyph[7])
+{
+  u32 pixels[5 * 7] = { 0 };
+  RendererPlex renderer = { 5, 7, pixels };
+  const u32 color = 0xFF123456;
+
+  draw_character (character, 0, 0, 1, color, &renderer);
+  for (s32 y = 0; y < 7; ++y)
+    for (s32 x = 0; x < 5; ++x)
+      assert_equal ((glyph[y] & (1u << (4 - x))) ? color : 0,
+                    pixels[y * 5 + x]);
+}
+
+static void
+renderer_test_characters (void)
+{
+  start_test_suite ("Renderer font: bitmap characters and integer scaling");
+
+  const u8 uppercase[7] = { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 };
+  const u8 lowercase[7] = { 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F, 0x00 };
+  const u8 digit[7] = { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E };
+  const u8 punctuation[7] = { 0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00 };
+  u32 pixels[5 * 7] = { 0 };
+  u32 scaled_pixels[10 * 14] = { 0 };
+  RendererPlex renderer = { 5, 7, pixels };
+  RendererPlex scaled_renderer = { 10, 14, scaled_pixels };
+  const u32 color = 0xFF123456;
+
+  renderer_assert_character ('A', uppercase);
+  renderer_assert_character ('a', lowercase);
+  renderer_assert_character ('3', digit);
+  renderer_assert_character (':', punctuation);
+
+  draw_character ('A', 0, 0, 2, color, &scaled_renderer);
+  for (s32 y = 0; y < 14; ++y)
+    for (s32 x = 0; x < 10; ++x)
+      assert_equal ((uppercase[y / 2] & (1u << (4 - x / 2))) ? color : 0,
+                    scaled_pixels[y * 10 + x]);
+
+  memset (pixels, 0, sizeof pixels);
+  draw_character ('A', -2, -2, 1, color, &renderer);
+  for (s32 y = 0; y < 7; ++y)
+    for (s32 x = 0; x < 5; ++x)
+      assert_equal (y + 2 < 7 && x + 2 < 5
+                            && (uppercase[y + 2] & (1u << (4 - x - 2)))
+                        ? color
+                        : 0,
+                    pixels[y * 5 + x]);
+
+  retrieve_results ();
+}
+
+static void
 renderer_test_lines_and_rectangles (void)
 {
   start_test_suite ("Renderer rasterization: lines and rectangles");
@@ -414,6 +467,10 @@ renderer_all_tests (void)
 
   start_group ("Renderer Color Tests");
   renderer_color_tests ();
+  end_group ();
+
+  start_group ("Renderer Font Tests");
+  renderer_test_characters ();
   end_group ();
 
   start_group ("Renderer Rasterization Tests");

@@ -57,6 +57,7 @@ We won't need audio for this project
 - [x] Get screen resolution function
 - [x] Full screen support
 - [x] OS independent threading
+- [ ] Modded assert system (?)
 - [ ] Mac platform layer? (Sounds like a pain for little gain)
 
 ### Math Library
@@ -81,7 +82,7 @@ Should we test the rendering primitives?
 - [x] Framerate stability on video framerate
 - [ ] UI
 - [ ] UI fixed framerate (right now we synchronize to the video's frame rate)
-- [ ] Draw text (baked font into a `.h` file)
+- [x] Draw text (baked font into a `.h` file)
 - [x] Draw frame of a video
 - [x] Draw transparent rectangle on top of frame (and arrow)
 - [x] Scale video resolution to pane dimensions

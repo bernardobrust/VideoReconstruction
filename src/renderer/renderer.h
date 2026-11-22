@@ -12,6 +12,13 @@ typedef struct
   u32 *image_buffer;
 } RendererPlex;
 
+enum
+{
+  RENDERER_FONT_5X7_WIDTH = 5,
+  RENDERER_FONT_5X7_HEIGHT = 7,
+  RENDERER_FONT_5X7_ADVANCE = 6
+};
+
 RendererPlex *init_renderer (Arena *arena, s32 w, s32 h);
 
 // Color packing, blending, and interpolation helpers
@@ -21,6 +28,9 @@ u32 blend_rgba_pixel (u32 src, u32 dst);
 u32 interpolate_color_br (f32 interp_term);
 
 void draw_hline (s32 x0, s32 x1, s32 y, u32 color, RendererPlex *renderer);
+// Draw a supported 5x7 glyph at integer scale; unsupported characters assert
+void draw_character (char character, s32 x, s32 y, s32 scale, u32 color,
+                     RendererPlex *renderer);
 
 // Draw opaque shapes into the renderer's pixel buffer
 void draw_triangle (s32 x1, s32 y1, s32 x2, s32 y2, s32 x3, s32 y3, u32 color,
