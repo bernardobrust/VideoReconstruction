@@ -33,6 +33,7 @@
 **Debugging**
 - [WinDBG](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/), used on Windows
 - [GDB](https://www.gnu.org/software/gdb/), used on GNU + Linux
+- [RAD debugger](https://github.com/EpicGames/raddebugger),  used on both
 
 ### Test Data
 **Jellyfin**
