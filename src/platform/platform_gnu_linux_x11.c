@@ -32,13 +32,14 @@ enum X11KeyValues
   TWO = 3 + 8,
   THREE = 4 + 8,
   P = 25 + 8,
+  KEY_ENTER = 28 + 8,
   KEY_LEFT = 105 + 8,
   KEY_RIGHT = 106 + 8,
   KEY_UP = 103 + 8,
   KEY_DOWN = 108 + 8,
   KEY_SPACE = 57 + 8,
   KEY_F = 33 + 8,
-  KEY_T = 28 + 8,
+  KEY_T = 20 + 8,
   KEY_R = 19 + 8,
   KEY_S = 31 + 8,
   KEY_M = 50 + 8,
@@ -515,6 +516,9 @@ dispatch_event (PlatformState *platform_state, const u8 event[32])
           break;
         case P:
           ev = is_press ? KeyPPress : KeyPRelease;
+          break;
+        case KEY_ENTER:
+          ev = is_press ? KeyEnterPress : KeyEnterRelease;
           break;
         case KEY_LEFT:
           ev = is_press ? KeyLeftPress : KeyLeftRelease;

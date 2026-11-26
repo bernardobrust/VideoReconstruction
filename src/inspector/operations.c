@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "basic.h"
+#include "commands.h"
 #include "dyn_arr.h"
 #include "input.h"
 #include "motion_vectors.h"
@@ -171,6 +172,9 @@ void
 process_input (PlatformState *p)
 {
   bool split_input_changed, timeline_changed;
+
+  if (commands_process_input (p))
+    return;
 
   split_input_changed = split_screen_process_input (
       current_renderer ? current_renderer->w : 0);
@@ -512,6 +516,7 @@ operations_take_split_selection_redraw_request (void)
 }
 
 // Keep the inspector implementation in one translation unit
+#include "commands.c"
 #include "split_screen.c"
 #include "timeline.c"
 #include "zoom.c"

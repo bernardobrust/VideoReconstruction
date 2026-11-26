@@ -185,6 +185,9 @@ win32_window_proc (HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param)
           case 'P':
             ev = is_press ? KeyPPress : KeyPRelease;
             break;
+          case VK_RETURN:
+            ev = is_press ? KeyEnterPress : KeyEnterRelease;
+            break;
           case VK_LEFT:
             ev = is_press ? KeyLeftPress : KeyLeftRelease;
             break;

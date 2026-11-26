@@ -807,6 +807,9 @@ handle_message (s32 fd, PlatformState *platform_state, byte **msg,
             case P:
               ev = is_press ? KeyPPress : KeyPRelease;
               break;
+            case 28:
+              ev = is_press ? KeyEnterPress : KeyEnterRelease;
+              break;
             case 105:
               ev = is_press ? KeyLeftPress : KeyLeftRelease;
               break;
@@ -825,7 +828,7 @@ handle_message (s32 fd, PlatformState *platform_state, byte **msg,
             case 33:
               ev = is_press ? KeyFPress : KeyFRelease;
               break;
-            case 28:
+            case 20:
               ev = is_press ? KeyTPress : KeyTRelease;
               break;
             case 19:

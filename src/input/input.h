@@ -25,7 +25,8 @@ typedef enum
   S = 13,
   M = 14,
   A = 15,
-  KEY_VALUE_COUNT = 16,
+  ENTER = 16,
+  KEY_VALUE_COUNT = 17,
 } KeyValue;
 
 typedef enum

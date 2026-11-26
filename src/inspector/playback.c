@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "basic.h"
+#include "commands.h"
 #include "input.h"
 #include "operations.h"
 #include "split_screen.h"
@@ -553,13 +554,14 @@ void
 inspector_playback_process_input (InspectorPlayback *playback,
                                   PlatformState *platform_state)
 {
-  bool split_was_enabled, split_enabled;
+  bool split_was_enabled, split_enabled, split_command_requested,
+      restart_requested;
   s64 selected_frame_number;
 
   assert (playback != NULL && platform_state != NULL);
 
   if (input_is_key_pressed (S) && !split_screen_is_enabled ()
-      && !playback->split_decoders_init_attempted)
+      && !commands_is_open () && !playback->split_decoders_init_attempted)
     {
       playback->split_decoders_init_attempted = true;
       playback->split_decoders_initialized = split_screen_decoders_init (
@@ -576,6 +578,25 @@ inspector_playback_process_input (InspectorPlayback *playback,
 
   split_was_enabled = split_screen_is_enabled ();
   process_input (platform_state);
+  split_command_requested = commands_take_split_toggle_request ();
+  if (split_command_requested && !split_was_enabled
+      && !playback->split_decoders_init_attempted)
+    {
+      platform_mutex_unlock (&playback->state_mutex);
+      playback->split_decoders_init_attempted = true;
+      playback->split_decoders_initialized = split_screen_decoders_init (
+          playback, playback->arena, playback->split_decoder_threads);
+      split_screen_set_decoder_available (
+          playback->split_decoders_initialized);
+      if (!playback->split_decoders_initialized)
+        fprintf (stderr,
+                 "Could not initialize split-screen decoders; split mode is "
+                 "unavailable\n");
+      platform_mutex_lock (&playback->state_mutex);
+    }
+  if (split_command_requested)
+    split_screen_toggle ();
+
   split_enabled = split_screen_is_enabled ();
   if (split_enabled)
     split_screen_initialize_frames (playback->current_frame_number);
@@ -604,7 +625,8 @@ inspector_playback_process_input (InspectorPlayback *playback,
         }
     }
 
-  if (input_is_key_just_pressed (R))
+  restart_requested = commands_take_restart_request ();
+  if (input_is_key_just_pressed (R) || restart_requested)
     {
       if (split_enabled)
         {
@@ -629,18 +651,20 @@ bool
 inspector_playback_update (InspectorPlayback *playback,
                            PlatformState *platform_state)
 {
-  bool running, redraw_requested;
+  bool running, redraw_requested, frame_presented, palette_redraw;
 
   assert (playback != NULL && platform_state != NULL);
 
   platform_mutex_lock (&playback->state_mutex);
 
+  frame_presented = false;
   if (playback->frame_ready)
     {
       // platform_present reads the shared display buffer synchronously.
       // Holding state_mutex prevents publication from replacing its pixels
       renderer_present (platform_state, playback->display);
       playback->frame_ready = false;
+      frame_presented = true;
     }
 
   if (playback->has_frame && !playback->frame_ready
@@ -648,6 +672,12 @@ inspector_playback_update (InspectorPlayback *playback,
     {
       if (split_screen_is_enabled ())
         {
+          if (commands_take_restore_request ())
+            {
+              split_screen_redraw_cached_frames (playback);
+              playback->frame_ready = true;
+            }
+
           if (operations_take_split_selection_redraw_request ())
             {
               split_screen_redraw_cached_frames (playback);
@@ -672,6 +702,16 @@ inspector_playback_update (InspectorPlayback *playback,
           // Reuse the last decoded image to refresh zoom/selection UI even
           // when the decoder has not produced another frame yet
           operations_render_paused (platform_state, playback->display);
+        }
+    }
+
+  if (commands_is_open ())
+    {
+      palette_redraw = commands_take_redraw_request ();
+      if (frame_presented || palette_redraw)
+        {
+          commands_draw (playback->display, &playback->renderer_pool);
+          renderer_present (platform_state, playback->display);
         }
     }
 

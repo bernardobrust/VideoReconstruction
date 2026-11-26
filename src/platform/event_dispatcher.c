@@ -57,6 +57,12 @@ platform_dispatch_events (void)
         case KeyPRelease:
           input_set_key_released (P);
           break;
+        case KeyEnterPress:
+          input_set_key_pressed (ENTER);
+          break;
+        case KeyEnterRelease:
+          input_set_key_released (ENTER);
+          break;
         case KeyLeftPress:
           input_set_key_pressed (LEFT);
           break;

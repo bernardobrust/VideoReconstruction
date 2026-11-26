@@ -46,6 +46,8 @@ typedef enum
   KeyThreeRelease,
   KeyPPress,
   KeyPRelease,
+  KeyEnterPress,
+  KeyEnterRelease,
   KeyLeftPress,
   KeyLeftRelease,
   KeyRightPress,

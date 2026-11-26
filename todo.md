@@ -3,7 +3,7 @@
 - We are starting to have lot's of commands, so maybe an UI would start making sense now
 
 ### Per-file basis
-...
+- @IMPROVEMENT - Check if including c files directly in `operations.c` is a good idea
 
 ## Checklists
 ### Modified libraries
@@ -112,11 +112,11 @@ Should we test the rendering primitives?
 - [ ] Video timeline
 - [x] Side-by-side frame comparison (basic)
 - [x] Frame adjustable comparassion
-- [ ] Side-by-side frame comparison (mapping block translations)
+- [ ] Side-by-side frame comparison (mapping block translations/predictions)
 - [x] Config file with preferences (such as video cache size)
 - [x] Export data to file (plaintext)
 - [ ] Export and inspect at the same time
-- [ ] Command pallet
+- [x] Command pallet
 
 ### Extra
 - [ ] Data analysis

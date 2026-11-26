@@ -106,12 +106,15 @@ input_test_platform_event_dispatch (void)
   event_queue = dyn_arr_init_fixed (events, 16, sizeof (PlatformEvent));
 
   platform_event_push (KeyEscPress, 0, 0);
+  platform_event_push (KeyEnterPress, 0, 0);
   platform_event_push (KeyOnePress, 0, 0);
   platform_event_push (MouseMove, 42, 99);
   platform_dispatch_events ();
 
   assert_true (input_is_key_pressed (ESC));
   assert_true (input_is_key_just_pressed (ESC));
+  assert_true (input_is_key_pressed (ENTER));
+  assert_true (input_is_key_just_pressed (ENTER));
   assert_true (input_is_key_pressed (ONE));
   assert_true (input_is_key_just_pressed (ONE));
   assert_equal (0, event_queue.len);
@@ -122,12 +125,14 @@ input_test_platform_event_dispatch (void)
   assert_equal (99, y);
 
   platform_event_push (KeyEscRelease, 0, 0);
+  platform_event_push (KeyEnterRelease, 0, 0);
   platform_event_push (KeyOneRelease, 0, 0);
   platform_event_push (MouseLeftPress, 100, 200);
   platform_event_push (MouseLeftRelease, 150, 250);
   platform_dispatch_events ();
 
   assert_false (input_is_key_pressed (ESC));
+  assert_false (input_is_key_pressed (ENTER));
   assert_false (input_is_key_pressed (ONE));
   assert_true (input_is_mouse_button_just_pressed (MOUSE_LEFT));
   assert_true (input_is_mouse_button_just_released (MOUSE_LEFT));

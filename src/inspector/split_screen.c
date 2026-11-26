@@ -605,9 +605,14 @@ split_screen_compose_pane (RendererPlex *display, const RendererPlex *source,
 void
 split_screen_redraw_cached_frames (InspectorPlayback *playback)
 {
+  u64 display_size;
   s32 pane;
 
   assert (playback != NULL);
+
+  display_size = (u64)playback->display->w * playback->display->h
+                 * sizeof (*playback->display->image_buffer);
+  memset (playback->display->image_buffer, 0, display_size);
 
   for (pane = 0; pane < SPLIT_SCREEN_PANE_COUNT; ++pane)
     if (has_rendered_pane[pane])

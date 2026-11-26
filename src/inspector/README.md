@@ -27,6 +27,22 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **Ctrl + Left Mouse Button:** Drag to select and zoom into a region
 - **Ctrl + Right Mouse Button:** Undo the most recent zoom level
 - **Right Mouse Button:** Drag to pan the current zoom
+- **Ctrl + P:** Open the command palette and pause playback
+
+In the command palette, use the arrow keys to select a command, **Enter** to
+run it, and **Esc** or **Ctrl + P** to close the palette
+
+| Command | Shortcut |
+| --- | --- |
+| Restart | R |
+| Play or pause | Space |
+| Toggle split screen | S |
+| Mirror panes | M |
+| Align panes | A |
+| Toggle motion vectors | T |
+| Toggle fullscreen | F |
+| Increase playback speed | Up |
+| Decrease playback speed | Down |
 
 ## Export
 Export video data without opening the inspector window by passing the video and destination paths:

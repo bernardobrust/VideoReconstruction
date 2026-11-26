@@ -126,6 +126,8 @@ renderer_test_characters (void)
   const u8 lowercase[7] = { 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F, 0x00 };
   const u8 digit[7] = { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E };
   const u8 punctuation[7] = { 0x00, 0x04, 0x04, 0x00, 0x04, 0x04, 0x00 };
+  const u8 left_parenthesis[7] = { 0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02 };
+  const u8 right_parenthesis[7] = { 0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08 };
   u32 pixels[5 * 7] = { 0 };
   u32 scaled_pixels[10 * 14] = { 0 };
   RendererPlex renderer = { 5, 7, pixels };
@@ -136,6 +138,8 @@ renderer_test_characters (void)
   renderer_assert_character ('a', lowercase);
   renderer_assert_character ('3', digit);
   renderer_assert_character (':', punctuation);
+  renderer_assert_character ('(', left_parenthesis);
+  renderer_assert_character (')', right_parenthesis);
 
   draw_character ('A', 0, 0, 2, color, &scaled_renderer);
   for (s32 y = 0; y < 14; ++y)
