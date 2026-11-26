@@ -28,3 +28,8 @@ perf.data
 *.aux
 *.log
 *.out
+
+# Local files
+compile_commands.json
+local_notes.md
+temp/
