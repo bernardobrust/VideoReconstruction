@@ -71,8 +71,9 @@ init_video (Arena *arena, byte *video_file, s32 decoder_threads)
   // Impossible if compiled using nob
   if (!video_plex->decoder)
     {
-      fprintf (stderr, "No decoder found, did you install the FFmpeg "
-                       "libraries corectly?\n");
+      fprintf (stderr,
+               "Modified libdavid not found, did you install the FFmpeg"
+               " libraries corectly?\n");
       goto fail;
     }
 
