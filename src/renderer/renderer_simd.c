@@ -41,13 +41,15 @@ renderer_blend_row_sse2 (u32 *pixels, s32 count, u32 color)
   inverse_alpha_v = SIMD128_SET1_I16 (inverse_alpha);
   one = SIMD128_SET1_I16 (1);
 
+  // Process four 32-bit pixels per SSE2 vector, then handle the remaining
+  // pixels with the scalar blend helper
   for (x = 0; x + 4 <= count; x += 4)
     {
       simd128i destination, zero, dst_lo, dst_hi, src_lo, src_hi, lo, hi;
 
       destination = SIMD128_LOADU ((simd128i *)(pixels + x));
-      // Widen byte channels before multiplying to keep intermediate values.
-      // within 16 bits, then round the division by 255
+      // Widen byte channels before multiplying so the blend intermediates fit
+      // in 16 bits, then round the division by 255
       zero = SIMD128_ZERO ();
       dst_lo = SIMD128_UNPACKLO_U8 (destination, zero);
       dst_hi = SIMD128_UNPACKHI_U8 (destination, zero);
@@ -71,6 +73,7 @@ renderer_blend_row_sse2 (u32 *pixels, s32 count, u32 color)
       SIMD128_STOREU ((simd128i *)(pixels + x), destination);
     }
 
+  // Process any pixels left after the four-pixel vectors
   for (; x < count; ++x)
     pixels[x] = blend_rgba_pixel (color, pixels[x]);
 }
@@ -100,6 +103,8 @@ renderer_triangle_row_sse2 (u32 *pixels, s32 count, u32 color,
   one = SIMD128_SET1_I16 (1);
   negative_one = SIMD128_SET1_I32 (-1);
 
+  // Test and draw four pixels at a time; edge values advance by four steps
+  // after each vector
   for (x = 0; x + 4 <= count; x += 4)
     {
       simd128i destination, edge_value_0_lanes, edge_value_1_lanes,
@@ -125,8 +130,8 @@ renderer_triangle_row_sse2 (u32 *pixels, s32 count, u32 color,
 
       if (transparent)
         {
-          // Widen byte channels before multiplying to keep intermediate
-          // values. within 16 bits, then round the division by 255
+          // Widen byte channels before multiplying so the blend
+          // intermediates fit in 16 bits, then round the division by 255
           zero = SIMD128_ZERO ();
           dst_lo = SIMD128_UNPACKLO_U8 (destination, zero);
           dst_hi = SIMD128_UNPACKHI_U8 (destination, zero);
@@ -160,6 +165,7 @@ renderer_triangle_row_sse2 (u32 *pixels, s32 count, u32 color,
       edge_value_2 += 4 * edge_step_x_2;
     }
 
+  // Finish the row with scalar edge tests and pixel writes
   for (; x < count; ++x)
     {
       if ((edge_value_0 | edge_value_1 | edge_value_2) >= 0)
@@ -197,6 +203,7 @@ renderer_fill_rectangle_sse2 (u32 *pixels, s32 stride, s32 width, s32 height,
   for (y = 0; y < height; ++y)
     {
       row = pixels + y * stride;
+      // Fill four pixels per vector, then write any remaining pixels directly
       for (x = 0; x + 4 <= width; x += 4)
         SIMD128_STOREU ((simd128i *)(row + x), color_v);
 
@@ -241,6 +248,7 @@ renderer_blend_rectangle_init (PINIT_ONCE once, PVOID parameter,
 }
 #else
 
+// Select an implementation once from the CPU's supported instruction sets
 // Inline does not work with GCC here
 static pthread_once_t renderer_backend_once = PTHREAD_ONCE_INIT;
 

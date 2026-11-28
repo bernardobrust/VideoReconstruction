@@ -34,6 +34,7 @@ renderer_triangle_row_avx2 (u32 *pixels, s32 count, u32 color,
   one = SIMD256_SET1_I16 (1);
   negative_one = SIMD256_SET1_I32 (-1);
 
+  // Process eight 32-bit pixels per AVX2 vector, then handle the scalar tail
   for (x = 0; x + 8 <= count; x += 8)
     {
       simd256i destination, edge_value_0_lanes, edge_value_1_lanes,
@@ -65,8 +66,8 @@ renderer_triangle_row_avx2 (u32 *pixels, s32 count, u32 color,
 
       if (transparent)
         {
-          // Widen byte channels before multiplying to keep intermediate
-          // values. within 16 bits, then round the division by 255
+          // Widen byte channels before multiplying so the blend
+          // intermediates fit in 16 bits, then round the division by 255
           zero = SIMD256_ZERO ();
           dst_lo = SIMD256_UNPACKLO_U8 (destination, zero);
           dst_hi = SIMD256_UNPACKHI_U8 (destination, zero);
@@ -100,6 +101,7 @@ renderer_triangle_row_avx2 (u32 *pixels, s32 count, u32 color,
       edge_value_2 += 8 * edge_step_x_2;
     }
 
+  // Finish pixels that did not fill a complete eight-pixel vector
   for (; x < count; ++x)
     {
       if ((edge_value_0 | edge_value_1 | edge_value_2) >= 0)
@@ -139,6 +141,7 @@ renderer_blend_row_avx2 (u32 *pixels, s32 count, u32 color)
   inverse_alpha_v = SIMD256_SET1_I16 (inverse_alpha);
   one = SIMD256_SET1_I16 (1);
 
+  // Blend eight pixels per vector, with a scalar fallback for the row tail
   for (x = 0; x + 8 <= count; x += 8)
     {
       simd256i destination, zero, dst_lo, dst_hi, src_lo, src_hi, lo, hi;
@@ -197,6 +200,7 @@ renderer_fill_rectangle_avx2 (u32 *pixels, s32 stride, s32 width, s32 height,
   for (y = 0; y < height; ++y)
     {
       row = pixels + y * stride;
+      // Fill eight pixels per vector, then write any remaining pixels directly
       for (x = 0; x + 8 <= width; x += 8)
         SIMD256_STOREU ((simd256i *)(row + x), color_v);
 
