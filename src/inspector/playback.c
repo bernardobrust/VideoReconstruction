@@ -71,6 +71,7 @@ decoder_thread (void *arg)
   for (;;)
     {
       platform_mutex_lock (&playback->state_mutex);
+
       while (!playback->stopping && split_screen_is_enabled ()
              && playback->has_frame)
         platform_condition_wait (&playback->state_changed,
@@ -378,6 +379,7 @@ systems_thread (void *arg)
 
           platform_mutex_unlock (&playback->state_mutex);
 
+          // History control
           if (stepping)
             {
               if (step_direction < 0)
@@ -432,6 +434,7 @@ systems_thread (void *arg)
         }
 
       platform_mutex_lock (&playback->state_mutex);
+
       stopping = playback->stopping;
       if (!stopping)
         {
@@ -554,11 +557,11 @@ void
 inspector_playback_process_input (InspectorPlayback *playback,
                                   PlatformState *platform_state)
 {
+  assert (playback != NULL && platform_state != NULL);
+
   bool split_was_enabled, split_enabled, split_command_requested,
       restart_requested;
   s64 selected_frame_number;
-
-  assert (playback != NULL && platform_state != NULL);
 
   if (input_is_key_pressed (S) && !split_screen_is_enabled ()
       && !commands_is_open () && !playback->split_decoders_init_attempted)
@@ -579,10 +582,12 @@ inspector_playback_process_input (InspectorPlayback *playback,
   split_was_enabled = split_screen_is_enabled ();
   process_input (platform_state);
   split_command_requested = commands_take_split_toggle_request ();
+
   if (split_command_requested && !split_was_enabled
       && !playback->split_decoders_init_attempted)
     {
       platform_mutex_unlock (&playback->state_mutex);
+
       playback->split_decoders_init_attempted = true;
       playback->split_decoders_initialized = split_screen_decoders_init (
           playback, playback->arena, playback->split_decoder_threads);
@@ -592,6 +597,7 @@ inspector_playback_process_input (InspectorPlayback *playback,
         fprintf (stderr,
                  "Could not initialize split-screen decoders; split mode is "
                  "unavailable\n");
+
       platform_mutex_lock (&playback->state_mutex);
     }
   if (split_command_requested)
@@ -616,6 +622,7 @@ inspector_playback_process_input (InspectorPlayback *playback,
           = split_screen_get_frame_number (split_screen_get_selected_pane ());
       playback->current_frame_number = selected_frame_number;
       frame_queue_clear (&playback->decoded_frames);
+
       if (selected_frame_number >= 0)
         {
           playback->seek_frame_request = selected_frame_number;
@@ -651,9 +658,9 @@ bool
 inspector_playback_update (InspectorPlayback *playback,
                            PlatformState *platform_state)
 {
-  bool running, redraw_requested, frame_presented, palette_redraw;
-
   assert (playback != NULL && platform_state != NULL);
+
+  bool running, redraw_requested, frame_presented, palette_redraw;
 
   platform_mutex_lock (&playback->state_mutex);
 
@@ -716,9 +723,7 @@ inspector_playback_update (InspectorPlayback *playback,
     }
 
   running = !playback->done;
-
   platform_mutex_unlock (&playback->state_mutex);
-
   return running;
 }
 
@@ -741,10 +746,8 @@ inspector_playback_stop (InspectorPlayback *playback)
   assert (playback != NULL);
 
   platform_mutex_lock (&playback->state_mutex);
-
   playback->stopping = true;
   platform_condition_broadcast (&playback->state_changed);
-
   platform_mutex_unlock (&playback->state_mutex);
 
   frame_queue_stop (&playback->decoded_frames);

@@ -7,10 +7,10 @@
 bool
 dyn_arr64_try_init (DynArr64 *xs, u64 initial_cap, u64 stride)
 {
-  void *data;
-
   assert (xs != NULL);
   assert (stride > 0);
+
+  void *data;
 
   if (initial_cap > SIZE_MAX / stride)
     return false;
@@ -31,11 +31,11 @@ dyn_arr64_try_init (DynArr64 *xs, u64 initial_cap, u64 stride)
 bool
 dyn_arr64_try_reserve (DynArr64 *xs, u64 min_capacity)
 {
-  u64 new_cap;
-  void *data;
-
   assert (xs != NULL);
   assert (xs->stride > 0);
+
+  u64 new_cap;
+  void *data;
 
   if (min_capacity <= xs->cap)
     return true;
@@ -192,6 +192,7 @@ dyn_arr_try_push (DynArr *xs, void *new_elem)
 
       void *data = realloc (xs->data, (size_t)xs->len * xs->stride * 2);
       assert (data != NULL);
+
       xs->data = data;
       xs->cap *= 2;
     }

@@ -9,6 +9,7 @@
 #include "renderer_internal.h"
 
 // Pack channels as 0xAARRGGBB. Opaque drawing ignores the alpha channel
+// 8 - bit depth
 u32
 rgba (u32 r, u32 g, u32 b, u32 a)
 {
@@ -92,9 +93,10 @@ init_renderer (Arena *arena, s32 w, s32 h)
 void
 draw_hline (s32 x0, s32 x1, s32 y, u32 color, RendererPlex *renderer)
 {
+  assert (renderer != NULL);
+
   s32 width;
 
-  assert (renderer != NULL);
   if (y < 0 || y >= renderer->h)
     return;
 
@@ -169,11 +171,12 @@ void
 draw_character (char character, s32 x, s32 y, s32 scale, u32 color,
                 RendererPlex *renderer)
 {
+  assert (renderer != NULL && scale > 0);
+
   const u8 *glyph;
   s64 x0, x1, y0, y1;
   s32 row, column, end_column, draw_y;
 
-  assert (renderer != NULL && scale > 0);
   glyph = renderer_font_glyph_5x7 (character);
   assert (glyph != NULL);
   if (glyph == NULL)
@@ -187,6 +190,7 @@ draw_character (char character, s32 x, s32 y, s32 scale, u32 color,
           while (column < RENDERER_FONT_5X7_WIDTH
                  && !(glyph[row] & (1u << (4 - column))))
             ++column;
+
           if (column == RENDERER_FONT_5X7_WIDTH)
             break;
 
@@ -204,6 +208,7 @@ draw_character (char character, s32 x, s32 y, s32 scale, u32 color,
               x0 = MAX (x0, 0);
               x1 = MIN (x1, renderer->w - 1);
               draw_y = (s32)MAX (y0, 0);
+
               while (draw_y <= MIN (y1, renderer->h - 1))
                 {
                   draw_hline ((s32)x0, (s32)x1, draw_y, color, renderer);
@@ -223,14 +228,14 @@ local void
 draw_triangle_internal (s32 x1, s32 y1, s32 x2, s32 y2, s32 x3, s32 y3,
                         u32 color, bool transparent, RendererPlex *renderer)
 {
+  assert (renderer != NULL);
+
   s32 min_x, max_x, min_y, max_y, area;
   s32 edge_step_x_0, edge_step_y_0, edge_step_x_1, edge_step_y_1;
   s32 edge_step_x_2, edge_step_y_2;
   s32 edge_value_0_row, edge_value_1_row, edge_value_2_row;
   s32 row_width, y, row_offset;
   RendererTriangleRowFn draw_row;
-
-  assert (renderer != NULL);
 
   if (transparent && (color >> 24) == 0)
     return;
@@ -302,9 +307,9 @@ void
 draw_rectangle (s32 x1, s32 y1, s32 x2, s32 y2, u32 color,
                 RendererPlex *renderer)
 {
-  s32 min_x, max_x, min_y, max_y, width, height;
-
   assert (renderer != NULL);
+
+  s32 min_x, max_x, min_y, max_y, width, height;
 
   min_x = MIN (x1, x2);
   max_x = MAX (x1, x2);

@@ -17,10 +17,10 @@ local void
 vector_values (const ExportMotionVector *mv, f32 *magnitude, f32 *angle,
                f32 *normalized_x, f32 *normalized_y)
 {
-  f32 dx, dy;
-
   assert (mv != NULL && magnitude != NULL && angle != NULL
           && normalized_x != NULL && normalized_y != NULL);
+
+  f32 dx, dy;
 
   dx = (f32)(mv->dst_x - mv->src_x);
   dy = (f32)(mv->dst_y - mv->src_y);
@@ -60,12 +60,12 @@ vector_line_length (u64 index, const ExportMotionVector *mv)
 local bool
 append_vectors (DynArr64 *vectors, const AVFrame *frame)
 {
+  assert (vectors != NULL && frame != NULL);
+
   AVFrameSideData *side_data;
   const AVMotionVector *source;
   ExportMotionVector *destination;
   u64 vector_count, i;
-
-  assert (vectors != NULL && frame != NULL);
 
   side_data = av_frame_get_side_data (frame, AV_FRAME_DATA_MOTION_VECTORS);
 
@@ -263,10 +263,10 @@ frame_header_length (u64 index, const ExportFrame *frame)
 local u64
 format_frame_header (char *buffer, u64 index, const ExportFrame *frame)
 {
-  char *output = buffer;
-
   assert (buffer != NULL);
   assert (frame != NULL);
+
+  char *output = buffer;
 
   memcpy (output, "FRAME ", 6);
   output += 6;
@@ -336,10 +336,10 @@ local bool
 calculate_output_size (ExportFrame *frames, u64 frame_count,
                        const ExportMotionVector *vectors, u64 *total_size)
 {
-  u64 i, j, total = 0;
-
   assert (total_size != NULL);
   assert (frame_count == 0 || frames != NULL);
+
+  u64 i, j, total = 0;
 
   for (i = 0; i < frame_count; ++i)
     {
@@ -426,12 +426,12 @@ local void
 write_frames (void *arg)
 {
   ExportWorker *worker = (ExportWorker *)arg;
-  u64 i, j;
-  char line[512];
-
   assert (worker != NULL);
   assert (worker->output != NULL);
   assert (worker->frames != NULL);
+
+  u64 i, j;
+  char line[512];
 
   if (worker->first_frame < worker->end_frame)
     worker->output_position
@@ -480,6 +480,9 @@ bool
 export_data_to (const char *video_file, const char *data_file,
                 u64 output_buffer_size)
 {
+  assert (video_file != NULL && data_file != NULL);
+  assert (output_buffer_size > 0);
+
   Arena arena = { 0 };
   VideoPlex *video = NULL;
   DynArr64 frame_array = { 0 }, vector_array = { 0 };
@@ -489,9 +492,6 @@ export_data_to (const char *video_file, const char *data_file,
   bool flushing = false, success = false;
   s32 worker_count = 0, i;
   u64 output_size = 0;
-
-  assert (video_file != NULL && data_file != NULL);
-  assert (output_buffer_size > 0);
 
   if (output_buffer_size == 0 || output_buffer_size > SIZE_MAX)
     return false;

@@ -2,7 +2,7 @@
 
 #include "macros.h"
 
-// Each glyph stores seven row masks; bits 4 through 0 map left to right and a
+// Each glyph stores seven row masks, bits 4 through 0 map left to right and a
 // set bit draws a pixel. The 5x7 grid uses only seven bytes per glyph and
 // stays readable for compact inspector labels when scaled by an integer
 global const u8 renderer_font_digits_5x7[10][7] = {

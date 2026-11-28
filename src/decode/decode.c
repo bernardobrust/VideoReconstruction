@@ -117,16 +117,6 @@ init_video (Arena *arena, byte *video_file, s32 decoder_threads)
   return video_plex;
 
 fail:
-  if (video_plex->sws != NULL)
-    sws_freeContext (video_plex->sws);
-  av_packet_free (&video_plex->packet);
-  av_frame_free (&video_plex->frame);
-  avcodec_free_context (&video_plex->codec);
-  avformat_close_input (&video_plex->fmt);
-  if (video_plex->frame_timestamps != NULL)
-    dyn_arr_free (video_plex->frame_timestamps);
-  platform_mutex_destroy (&video_plex->frame_timestamps_mutex);
-
   return NULL;
 }
 
@@ -173,9 +163,9 @@ video_share_frame_timestamps (VideoPlex *video_plex,
 s32
 decode_next_frame (VideoPlex *video_plex, RendererPlex *renderer)
 {
-  bool got_frame = false;
-
   assert (video_plex != NULL && renderer != NULL);
+
+  bool got_frame = false;
 
   while (!got_frame)
     {
@@ -262,8 +252,8 @@ decode_next_frame (VideoPlex *video_plex, RendererPlex *renderer)
     }
 
   // Convert the decoded frame. We may want to factor this out
-  s32 width = video_plex->codec->width, height = video_plex->codec->height;
-  s32 pixel_format = video_plex->frame->format;
+  s32 width = video_plex->codec->width, height = video_plex->codec->height,
+      pixel_format = video_plex->frame->format;
 
   // Using RGBA was swapping the colors, so we use BGRA instead (has to do with
   // endiannes, swizzle operations may help?)
@@ -291,9 +281,9 @@ decode_next_frame (VideoPlex *video_plex, RendererPlex *renderer)
 s32
 decode_seek_to_frame (VideoPlex *video_plex, s64 frame_number)
 {
-  s32 result;
-
   assert (video_plex != NULL && frame_number >= 0);
+
+  s32 result;
 
   // Going back requires seeking an indepent frame
   result

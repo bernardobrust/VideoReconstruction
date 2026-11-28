@@ -35,8 +35,7 @@ enum
 };
 
 ZoomStack zoom_stack[2] = { 0 };
-u32 *clean_frame_buffer = NULL;
-u32 *overlay_frame_buffer = NULL;
+u32 *clean_frame_buffer = NULL, *overlay_frame_buffer = NULL;
 s32 *scale_x_map = NULL;
 RendererPlex *current_renderer = NULL;
 persist FrameInfo current_frame_info = { -1, AV_NOPTS_VALUE, 0, 0, 0.0 };
@@ -274,6 +273,7 @@ operations_on_frame_decoded (RendererPlex *renderer,
           renderer->w * renderer->h * sizeof (u32));
   assert (motion_vector_count >= 0
           && (motion_vectors != NULL || motion_vector_count == 0));
+
   if (motion_vector_count > current_motion_vector_capacity)
     {
       resized = realloc (current_motion_vectors,
@@ -285,6 +285,7 @@ operations_on_frame_decoded (RendererPlex *renderer,
   if (motion_vector_count > 0)
     memcpy (current_motion_vectors, motion_vectors,
             (u64)motion_vector_count * sizeof (*motion_vectors));
+
   current_motion_vector_count = motion_vector_count;
 }
 
@@ -312,10 +313,11 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
 local void
 draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
 {
+  assert (frame_info != NULL);
+
   char text[128];
   s32 i, x, scale;
 
-  assert (frame_info != NULL);
   if (frame_info->frame_number < 0)
     return;
 
@@ -515,7 +517,8 @@ operations_take_split_selection_redraw_request (void)
   return requested;
 }
 
-// Keep the inspector implementation in one translation unit
+// Keep the inspector implementation in one translation unit, investigate if
+// it's ok
 #include "commands.c"
 #include "split_screen.c"
 #include "timeline.c"

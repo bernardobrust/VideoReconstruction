@@ -13,17 +13,17 @@ enum
   SPLIT_RENDER_CANCELLED = -2
 };
 
-static bool split_screen_enabled = false;
-static bool split_decoder_available = false;
-static bool mirror_enabled = false;
-static bool highlight_refresh_pending = false;
-static bool has_rendered_pane[SPLIT_SCREEN_PANE_COUNT] = { false, false };
-static s32 selected_pane = 0;
-static s32 pending_pane_mask = 0;
-static s64 pane_frame_numbers[SPLIT_SCREEN_PANE_COUNT] = { -1, -1 };
-static s32 pending_step_delta[SPLIT_SCREEN_PANE_COUNT] = { 0, 0 };
-static u64 request_generation = 0;
-static u64 pane_generations[SPLIT_SCREEN_PANE_COUNT] = { 0, 0 };
+global bool split_screen_enabled = false;
+global bool split_decoder_available = false;
+global bool mirror_enabled = false;
+global bool highlight_refresh_pending = false;
+global bool has_rendered_pane[SPLIT_SCREEN_PANE_COUNT] = { false, false };
+global s32 selected_pane = 0;
+global s32 pending_pane_mask = 0;
+global s64 pane_frame_numbers[SPLIT_SCREEN_PANE_COUNT] = { -1, -1 };
+global s32 pending_step_delta[SPLIT_SCREEN_PANE_COUNT] = { 0, 0 };
+global u64 request_generation = 0;
+global u64 pane_generations[SPLIT_SCREEN_PANE_COUNT] = { 0, 0 };
 
 local void
 split_screen_request_pane (s32 pane)
@@ -69,6 +69,7 @@ split_decoder_worker (void *arg)
   for (;;)
     {
       platform_mutex_lock (&playback->state_mutex);
+
       while (!playback->stopping
              && (!split_screen_is_enabled () || !decoder->request_pending))
         platform_condition_wait (&playback->state_changed,
@@ -77,7 +78,6 @@ split_decoder_worker (void *arg)
       if (playback->stopping)
         {
           platform_mutex_unlock (&playback->state_mutex);
-
           return;
         }
 
@@ -89,6 +89,7 @@ split_decoder_worker (void *arg)
       seek = decoder->next_frame_number < 0
              || target_frame < decoder->next_frame_number;
       restarted_from_start = false;
+
       platform_mutex_unlock (&playback->state_mutex);
 
       result = frame_queue_history_find (&playback->decoded_frames,
@@ -174,6 +175,7 @@ split_decoder_worker (void *arg)
                     }
                   else
                     result = -2;
+
                   break;
                 }
             }
@@ -183,12 +185,14 @@ split_decoder_worker (void *arg)
         }
 
       platform_mutex_lock (&playback->state_mutex);
+
       decoder->busy = false;
       if ((result < 0 || result == 1)
           && (!decoder->request_pending
               || decoder->requested_generation == generation))
         decoder->result = result;
       platform_condition_broadcast (&playback->state_changed);
+
       platform_mutex_unlock (&playback->state_mutex);
     }
 }
@@ -197,9 +201,9 @@ bool
 split_screen_decoders_init (InspectorPlayback *playback, Arena *arena,
                             s32 decoder_threads)
 {
-  s32 pane, threads_per_decoder;
-
   assert (playback != NULL && arena != NULL && decoder_threads > 0);
+
+  s32 pane, threads_per_decoder;
 
   threads_per_decoder = MAX (1, decoder_threads / 2);
   for (pane = 0; pane < SPLIT_SCREEN_PANE_COUNT; ++pane)
@@ -233,9 +237,9 @@ split_screen_decoders_init (InspectorPlayback *playback, Arena *arena,
 void
 split_screen_decoders_shutdown (InspectorPlayback *playback)
 {
-  s32 pane;
-
   assert (playback != NULL);
+
+  s32 pane;
 
   for (pane = 0; pane < SPLIT_SCREEN_PANE_COUNT; ++pane)
     {
@@ -353,6 +357,7 @@ split_screen_process_input (s32 display_width)
   left_pressed = input_is_key_just_pressed (LEFT);
   right_pressed = input_is_key_just_pressed (RIGHT);
   direction = (right_pressed ? 1 : 0) - (left_pressed ? 1 : 0);
+
   if (direction != 0)
     {
       timeline_pause ();
@@ -362,6 +367,7 @@ split_screen_process_input (s32 display_width)
           pane_frame_numbers[selected_pane]
               = MAX (0, pane_frame_numbers[selected_pane] + direction);
           split_screen_request_pane (selected_pane);
+
           if (split_screen_is_mirrored ())
             {
               pane_frame_numbers[1 - selected_pane]
@@ -391,6 +397,7 @@ split_screen_initialize_frames (s64 frame_number)
   pane_frame_numbers[1] = MAX (0, frame_number + pending_step_delta[1]);
   pending_step_delta[0] = 0;
   pending_step_delta[1] = 0;
+
   split_screen_request_pane (0);
   split_screen_request_pane (1);
 }
@@ -525,10 +532,10 @@ split_screen_get_selected_pane (void)
 local void
 split_screen_draw_pane_border (RendererPlex *display, s32 pane)
 {
+  assert (display != NULL && pane >= 0 && pane < SPLIT_SCREEN_PANE_COUNT);
+
   s32 first_x, pane_w, border_width;
   u32 border_color;
-
-  assert (display != NULL && pane >= 0 && pane < SPLIT_SCREEN_PANE_COUNT);
 
   first_x = pane == 0 ? 0 : display->w / 2;
   pane_w = pane == 0 ? display->w / 2 : display->w - first_x;
@@ -555,9 +562,9 @@ split_screen_draw_pane_border (RendererPlex *display, s32 pane)
 void
 split_screen_draw_highlights (RendererPlex *display)
 {
-  s32 pane;
-
   assert (display != NULL);
+
+  s32 pane;
 
   for (pane = 0; pane < SPLIT_SCREEN_PANE_COUNT; ++pane)
     split_screen_draw_pane_border (display, pane);
@@ -567,10 +574,10 @@ void
 split_screen_compose_pane (RendererPlex *display, const RendererPlex *source,
                            s32 pane)
 {
-  s32 x, y, first_x, pane_w, source_x;
-
   assert (display != NULL && source != NULL && pane >= 0
           && pane < SPLIT_SCREEN_PANE_COUNT);
+
+  s32 x, y, first_x, pane_w, source_x;
 
   first_x = pane == 0 ? 0 : display->w / 2;
   pane_w = pane == 0 ? display->w / 2 : display->w - first_x;
@@ -605,10 +612,10 @@ split_screen_compose_pane (RendererPlex *display, const RendererPlex *source,
 void
 split_screen_redraw_cached_frames (InspectorPlayback *playback)
 {
+  assert (playback != NULL);
+
   u64 display_size;
   s32 pane;
-
-  assert (playback != NULL);
 
   display_size = (u64)playback->display->w * playback->display->h
                  * sizeof (*playback->display->image_buffer);
@@ -628,6 +635,7 @@ split_screen_request_decode (InspectorPlayback *playback, s32 pane,
   s32 result;
 
   result = 0;
+
   platform_mutex_lock (&playback->state_mutex);
 
   decoder = &playback->split_decoders[pane];
@@ -651,11 +659,11 @@ split_screen_request_decode (InspectorPlayback *playback, s32 pane,
       decoder->requested_generation = generation;
       decoder->request_pending = true;
       decoder->result = 0;
+
       platform_condition_broadcast (&playback->state_changed);
     }
 
   platform_mutex_unlock (&playback->state_mutex);
-
   return result;
 }
 
@@ -670,15 +678,16 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
   s32 result;
 
   platform_mutex_lock (&playback->state_mutex);
+
   if (playback->stopping || !split_screen_is_enabled ())
     {
       platform_mutex_unlock (&playback->state_mutex);
-
       return SPLIT_RENDER_CANCELLED;
     }
 
   operations_get_render_state (&render_state, pane);
   playback->render_in_progress = true;
+
   platform_mutex_unlock (&playback->state_mutex);
 
   result = frame_queue_history_find (&playback->decoded_frames, frame_number,
@@ -699,12 +708,14 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
     playback->video->codec->width, playback->video->codec->height,
     1000.0 / playback->frame_duration_ms
   };
+
   operations_render_frame (
       frame.renderer, frame.motion_vectors, frame.motion_vector_count,
       playback->split_render_targets[pane], &playback->renderer_pool,
       &render_state, &frame_info);
 
   platform_mutex_lock (&playback->state_mutex);
+
   if (!playback->stopping && split_screen_is_enabled ())
     {
       split_screen_compose_pane (playback->display,
@@ -720,12 +731,12 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
         }
       playback->result = 0;
     }
+
   playback->render_in_progress = false;
   platform_condition_broadcast (&playback->state_changed);
+
   platform_mutex_unlock (&playback->state_mutex);
-
   frame_queue_history_release (&playback->decoded_frames, frame);
-
   return 0;
 }
 
@@ -823,6 +834,7 @@ split_screen_update_playback (InspectorPlayback *playback, f64 *next_frame)
       if (decode_requested)
         {
           platform_mutex_lock (&playback->state_mutex);
+
           for (;;)
             {
               bool wait_for_decoder = false;

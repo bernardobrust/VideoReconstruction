@@ -50,7 +50,8 @@ Formatting scripts are also available in the repository (`src/format.(sh/bat)`. 
 
 Additional conventions:
 
-- Prefer declaring variables at the beginning of their scope (functions, loops, conditionals, etc.)
+- Asserts that need to be checked before executing a function should be on top
+- Prefer declaring variables at the beginning of their scope (functions, loops, conditionals, etc.), after assertions
 - Variables of the same type should preferably share a declaration
 - Separate declarations from the main body of code with a blank line
 - Use blank lines to visually separate different logical sections, particularly around control structures

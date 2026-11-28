@@ -11,6 +11,7 @@ enum
   CONFIG_MEGABYTE = MEGABYTE (1)
 };
 
+// MSVC is weird about long types
 #ifdef _MSC_VER
 #define U64_FORMAT "%llu"
 #else
@@ -53,9 +54,9 @@ parse_boolean (const char *value, u64 length, bool *result)
 local bool
 parse_megabytes (const char *value, u64 length, u64 *result)
 {
-  u64 megabytes, i;
-
   assert (value != NULL && result != NULL);
+
+  u64 megabytes, i;
 
   if (length == 0)
     return false;
@@ -94,8 +95,8 @@ token_equals (const char *token, u64 token_length, const char *expected)
 local void
 warn_config_line (u64 line_number, const char *message)
 {
-  fprintf (stderr, "Ignoring inspector.conf line %llu: %s\n",
-           (unsigned long long)line_number, message);
+  fprintf (stderr, "Ignoring inspector.conf line %llu: %s\n", (u64)line_number,
+           message);
 }
 
 local void
@@ -129,6 +130,7 @@ parse_config_line (const char *line, const char *line_end, u64 line_number,
       if (*line == ':')
         {
           ++line;
+
           if (line == line_end || *line != '=')
             {
               warn_config_line (line_number, "expected ':=' before the value");
@@ -200,11 +202,11 @@ parse_config_line (const char *line, const char *line_end, u64 line_number,
 void
 inspector_config_load (InspectorConfig *config)
 {
+  assert (config != NULL);
+
   PlatformMappedFile mapped_file = { .native_file = -1 };
   const char *cursor, *file_end, *line_end;
   u64 line_number;
-
-  assert (config != NULL);
 
   config->auto_full_screen = DEFAULT_FULLSCREEN;
   config->frame_cache_bytes = DEFAULT_FRAME_CACHE_BYTES;
@@ -244,9 +246,9 @@ inspector_config_load (InspectorConfig *config)
 void
 inspector_config_validate (InspectorConfig *config)
 {
-  u64 available_memory;
-
   assert (config != NULL);
+
+  u64 available_memory;
 
   available_memory = platform_get_available_memory ();
   if (available_memory > 0 && config->frame_cache_bytes > available_memory)

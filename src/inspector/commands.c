@@ -52,11 +52,11 @@ local void commands_draw_text (RendererPlex *renderer, const char *text, s32 x,
 bool
 commands_process_input (PlatformState *platform_state)
 {
+  assert (platform_state != NULL);
+
   bool keys[KEY_VALUE_COUNT];
   bool up_pressed, down_pressed;
   s32 key;
-
-  assert (platform_state != NULL);
 
   if (!command_palette_open)
     {
@@ -163,8 +163,8 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
 {
   CommandPaletteRows rows;
   const char *title = "COMMAND PALETTE (CTRL+P)";
-  s32 scale, max_text_width, panel_width, panel_height, panel_left, panel_top;
-  s32 font_height, row_height, title_height, row_top, text_width, i;
+  s32 scale, max_text_width, panel_width, panel_height, panel_left, panel_top,
+      font_height, row_height, title_height, row_top, text_width, i;
   u32 text_color;
 
   assert (renderer != NULL && pool != NULL && command_palette_open);
@@ -246,6 +246,7 @@ commands_close (void)
   command_palette_open = false;
   command_palette_redraw = false;
   needs_paused_redraw = true;
+
   if (split_screen_is_enabled ())
     {
       command_palette_restore = !command_split_toggle_requested;
@@ -257,9 +258,9 @@ commands_close (void)
 local void
 commands_execute (PlatformState *platform_state, s32 command)
 {
-  s32 pane;
-
   assert (platform_state != NULL && command >= 0 && command < COMMAND_COUNT);
+
+  s32 pane;
 
   switch (command)
     {

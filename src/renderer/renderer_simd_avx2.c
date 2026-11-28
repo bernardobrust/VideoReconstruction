@@ -175,9 +175,9 @@ void
 renderer_blend_rectangle_avx2 (u32 *pixels, s32 stride, s32 width, s32 height,
                                u32 color)
 {
-  s32 y;
-
   assert (pixels != NULL && stride >= width && width >= 0 && height >= 0);
+
+  s32 y;
 
   for (y = 0; y < height; ++y)
     renderer_blend_row_avx2 (pixels + y * stride, width, color);
@@ -187,11 +187,11 @@ void
 renderer_fill_rectangle_avx2 (u32 *pixels, s32 stride, s32 width, s32 height,
                               u32 color)
 {
+  assert (pixels != NULL && stride >= width && width >= 0 && height >= 0);
+
   s32 x, y;
   simd256i color_v;
   u32 *row;
-
-  assert (pixels != NULL && stride >= width && width >= 0 && height >= 0);
 
   color_v = SIMD256_SET1_I32 ((s32)color);
   for (y = 0; y < height; ++y)

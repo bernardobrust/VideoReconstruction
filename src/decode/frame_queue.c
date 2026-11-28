@@ -10,10 +10,10 @@
 u64
 frame_queue_memory_required (s32 w, s32 h, s32 capacity)
 {
-  u64 metadata, frame_bytes;
-
   assert (w > 0 && h > 0 && capacity > 0);
   assert ((u64)w <= UINT64_MAX / (u64)h / sizeof (u32));
+
+  u64 metadata, frame_bytes;
 
   metadata = 256 + (u64)capacity * sizeof (RendererPlex)
              + (u64)capacity * sizeof (s32) + (u64)capacity * sizeof (bool)
@@ -33,11 +33,11 @@ frame_queue_memory_required (s32 w, s32 h, s32 capacity)
 s32
 frame_queue_capacity_for_bytes (s32 w, s32 h, u64 byte_budget)
 {
-  u64 per_frame, overhead_per_frame, capacity_u64;
-  s32 capacity;
-
   assert (w > 0 && h > 0 && byte_budget > 0);
   assert ((u64)w <= UINT64_MAX / (u64)h / sizeof (u32));
+
+  u64 per_frame, overhead_per_frame, capacity_u64;
+  s32 capacity;
 
   per_frame = (u64)w * (u64)h * sizeof (u32);
   overhead_per_frame = sizeof (RendererPlex) + sizeof (s32) * 5
@@ -65,6 +65,7 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   queue->w = w;
   queue->h = h;
   queue->capacity = capacity;
+
   // Keep most slots available for history while retaining a small decode lead
   if (capacity == 1)
     {
@@ -76,6 +77,7 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
       queue->future_capacity = MIN (capacity - 1, MAX (2, capacity / 4));
       queue->history_capacity = capacity - queue->future_capacity;
     }
+
   queue->history_cursor = -1;
   queue->shared_cache_mode = false;
   queue->generation = 1;
@@ -143,9 +145,9 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
 void
 frame_queue_destroy (FrameQueue *queue)
 {
-  s32 i;
-
   assert (queue != NULL);
+
+  s32 i;
 
   // Call only after the decoder and consumer threads have stopped
   for (i = 0; i < queue->capacity; ++i)
@@ -259,9 +261,9 @@ frame_queue_acquire_cache_write (FrameQueue *queue, FrameQueueFrame *frame)
 void
 frame_queue_prepare_shared_cache (FrameQueue *queue)
 {
-  s32 i, index;
-
   assert (queue != NULL);
+
+  s32 i, index;
 
   platform_mutex_lock (&queue->mutex);
 
@@ -270,8 +272,10 @@ frame_queue_prepare_shared_cache (FrameQueue *queue)
       index = queue->ready_indices[(queue->ready_head + i) % queue->capacity];
       queue->occupied[index] = false;
     }
+
   queue->ready_head = 0;
   queue->ready_count = 0;
+
   if (queue->history_cursor >= 0)
     {
       index
@@ -280,6 +284,7 @@ frame_queue_prepare_shared_cache (FrameQueue *queue)
                                   % queue->capacity];
       queue->history_pinned[index] = false;
     }
+
   queue->history_cursor = -1;
   queue->history_capacity = queue->capacity;
   queue->shared_cache_mode = true;
@@ -306,9 +311,9 @@ frame_queue_set_frame_number (FrameQueue *queue, FrameQueueFrame *frame,
 void
 frame_queue_clear (FrameQueue *queue)
 {
-  s32 i, index;
-
   assert (queue != NULL);
+
+  s32 i, index;
 
   platform_mutex_lock (&queue->mutex);
 
@@ -368,14 +373,13 @@ frame_queue_copy_motion_vectors (FrameQueue *queue, FrameQueueFrame *frame,
                                  const AVMotionVector *motion_vectors,
                                  s32 count)
 {
-  AVMotionVector *resized;
-
   assert (queue != NULL && frame != NULL && frame->index >= 0
           && frame->index < queue->capacity
           && (motion_vectors != NULL || count == 0) && count >= 0);
-
   // Frame slot needs to be reserved
   assert (queue->occupied[frame->index]);
+
+  AVMotionVector *resized;
 
   if (count > queue->motion_vector_capacities[frame->index])
     {
@@ -403,16 +407,17 @@ frame_queue_copy_motion_vectors (FrameQueue *queue, FrameQueueFrame *frame,
 void
 frame_queue_publish (FrameQueue *queue, FrameQueueFrame frame)
 {
+  assert (queue != NULL && frame.index >= 0 && frame.index < queue->capacity);
+
   s32 tail;
   bool shared_cache;
-
-  assert (queue != NULL && frame.index >= 0 && frame.index < queue->capacity);
 
   platform_mutex_lock (&queue->mutex);
 
   // Lock/unlock publishes the producer's completed pixel writes to the
   // consumer, which takes this same mutex before it can see the slot index
   assert (queue->occupied[frame.index]);
+
   shared_cache = queue->shared_cache_mode;
   if (shared_cache)
     {
@@ -425,20 +430,19 @@ frame_queue_publish (FrameQueue *queue, FrameQueueFrame frame)
   assert (queue->ready_count < queue->capacity);
 
   tail = (queue->ready_head + queue->ready_count) % queue->capacity;
-
   queue->ready_indices[tail] = frame.index;
   ++queue->ready_count;
-  platform_condition_signal (&queue->frame_ready);
 
+  platform_condition_signal (&queue->frame_ready);
   platform_mutex_unlock (&queue->mutex);
 }
 
 void
 frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame)
 {
-  s32 i, index, tail;
-
   assert (queue != NULL && frame.index >= 0 && frame.index < queue->capacity);
+
+  s32 i, index, tail;
 
   platform_mutex_lock (&queue->mutex);
 
@@ -456,10 +460,12 @@ frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame)
       {
         index
             = queue->ready_indices[(queue->ready_head + i) % queue->capacity];
+
         if (queue->frame_numbers[index] == frame.frame_number)
           {
             queue->occupied[frame.index] = false;
             platform_condition_broadcast (&queue->slot_available);
+
             platform_mutex_unlock (&queue->mutex);
             return;
           }
@@ -470,10 +476,12 @@ frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame)
       {
         index = queue->history_indices[(queue->history_head + i)
                                        % queue->capacity];
+
         if (queue->frame_numbers[index] == frame.frame_number)
           {
             queue->occupied[frame.index] = false;
             platform_condition_broadcast (&queue->slot_available);
+
             platform_mutex_unlock (&queue->mutex);
             return;
           }
@@ -485,13 +493,13 @@ frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame)
         {
           queue->occupied[frame.index] = false;
           platform_condition_broadcast (&queue->slot_available);
+
           platform_mutex_unlock (&queue->mutex);
           return;
         }
     }
 
   tail = (queue->history_head + queue->history_count) % queue->capacity;
-
   queue->history_indices[tail] = frame.index;
   ++queue->history_count;
   queue->history_pinned[frame.index] = false;
@@ -532,16 +540,15 @@ frame_queue_take (FrameQueue *queue, FrameQueueFrame *frame)
 
   platform_condition_signal (&queue->slot_available);
   platform_mutex_unlock (&queue->mutex);
-
   return true;
 }
 
 void
 frame_queue_release (FrameQueue *queue, FrameQueueFrame frame)
 {
-  s32 tail;
-
   assert (queue != NULL && frame.index >= 0 && frame.index < queue->capacity);
+
+  s32 tail;
 
   platform_mutex_lock (&queue->mutex);
 
@@ -601,10 +608,10 @@ bool
 frame_queue_history_move (FrameQueue *queue, s32 direction,
                           FrameQueueFrame *frame)
 {
-  s32 next_cursor, index;
-
   assert (queue != NULL && frame != NULL
           && (direction == -1 || direction == 1));
+
+  s32 next_cursor, index;
 
   platform_mutex_lock (&queue->mutex);
 
@@ -671,6 +678,7 @@ frame_queue_history_access (FrameQueue *queue, s64 frame_number,
               = MIN (oldest_frame_number, queue->frame_numbers[index]);
           newest_frame_number
               = MAX (newest_frame_number, queue->frame_numbers[index]);
+
           if (queue->frame_numbers[index] == frame_number)
             {
               if (select_cursor && queue->history_cursor >= 0)
@@ -701,6 +709,7 @@ frame_queue_history_access (FrameQueue *queue, s64 frame_number,
               frame->was_taken = false;
               frame->from_history = true;
               result = 0;
+
               break;
             }
         }

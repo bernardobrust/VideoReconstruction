@@ -1,9 +1,10 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
-- We are starting to have lot's of commands, so maybe an UI would start making sense now
 
 ### Per-file basis
-- @IMPROVEMENT - Check if including c files directly in `operations.c` is a good idea
+- @IMPROVEMENT, inspector/ - Define colors as macros
+- @IMPROVEMENT, inspector/ - Check if including c files directly in `operations.c` is a good idea
+- @IMPROVEMENT, renderer/ - Define colors and sensitivities, adjustably
 
 ## Checklists
 ### Modified libraries
