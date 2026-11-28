@@ -59,6 +59,7 @@ We won't need audio for this project
 - [x] OS independent threading
 - [ ] Modded assert system (?)
 - [ ] Mac platform layer? (Sounds like a pain for little gain)
+- [ ] Add support to more bit depths
 
 ### Math Library
 - [x] Basic utilities (clamp, round, fast operations, etc.)
