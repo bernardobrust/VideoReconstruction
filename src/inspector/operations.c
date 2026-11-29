@@ -159,6 +159,26 @@ operations_set_fullscreen (bool enabled)
   fullscreen = enabled;
 }
 
+s32
+inspector_ui_scale (const RendererPlex *renderer)
+{
+  assert (renderer != NULL);
+
+  return MAX (1, MIN (renderer->w, renderer->h) / 540);
+}
+
+s32
+inspector_ui_measure (const RendererPlex *renderer, s32 base_pixels)
+{
+  assert (renderer != NULL && base_pixels >= 0);
+
+  if (base_pixels == 0)
+    return 0;
+
+  // Base measurements are calibrated for a 1080-pixel-tall window
+  return MAX (1, (base_pixels * inspector_ui_scale (renderer) + 1) / 2);
+}
+
 void
 operations_set_paused_frame_info (const FrameInfo *frame_info)
 {
@@ -332,11 +352,12 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
               (long long)frame_info->frame_number, (long long)frame_info->pts,
               frame_info->width, frame_info->height, frame_info->frame_rate);
 
-  scale = 2;
-  x = 8;
+  scale = inspector_ui_scale (renderer);
+  x = inspector_ui_measure (renderer, 4);
   for (i = 0; text[i] != '\0'; ++i)
     {
-      draw_character (text[i], x, 8, scale, 0xFFFFFFFF, renderer);
+      draw_character (text[i], x, inspector_ui_measure (renderer, 4), scale,
+                      0xFFFFFFFF, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 }

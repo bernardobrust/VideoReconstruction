@@ -91,10 +91,17 @@ draw_selection_box (s32 x1, s32 y1, s32 x2, s32 y2, RendererPlex *renderer)
 
   if (split_screen_is_enabled ())
     {
-      draw_rectangle_t (min_x, min_y, max_x, min_y, fill_color, renderer);
-      draw_rectangle_t (min_x, max_y, max_x, max_y, fill_color, renderer);
-      draw_rectangle_t (min_x, min_y, min_x, max_y, fill_color, renderer);
-      draw_rectangle_t (max_x, min_y, max_x, max_y, fill_color, renderer);
+      s32 border_width = MIN (inspector_ui_measure (renderer, 1),
+                              MIN (max_x - min_x + 1, max_y - min_y + 1));
+
+      draw_rectangle_t (min_x, min_y, max_x, min_y + border_width - 1,
+                        fill_color, renderer);
+      draw_rectangle_t (min_x, max_y - border_width + 1, max_x, max_y,
+                        fill_color, renderer);
+      draw_rectangle_t (min_x, min_y, min_x + border_width - 1, max_y,
+                        fill_color, renderer);
+      draw_rectangle_t (max_x - border_width + 1, min_y, max_x, max_y,
+                        fill_color, renderer);
     }
   else
     draw_rectangle_t (min_x, min_y, max_x, max_y, fill_color, renderer);

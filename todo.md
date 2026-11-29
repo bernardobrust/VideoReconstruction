@@ -1,5 +1,6 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
+- Test responsiveness on other display sizes
 
 ### Per-file basis
 - @IMPROVEMENT, inspector/ - Define colors as macros
@@ -88,7 +89,7 @@ Should we test the rendering primitives?
 - [x] Draw frame of a video
 - [x] Draw transparent rectangle on top of frame (and arrow)
 - [x] Scale video resolution to pane dimensions
-- [ ] Make UI fit well in the window (responsive measures)
+- [x] Make UI fit well in the window (responsive measures)
 
 ### Systems
 - [x] Event system (key presses and UI buttons)

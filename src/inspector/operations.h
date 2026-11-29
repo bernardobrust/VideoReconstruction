@@ -34,6 +34,8 @@ u64 operations_memory_required (s32 w, s32 h);
 
 // Initialize operation buffers and the base zoom level
 void operations_init (RendererPlex *renderer, Arena *arena);
+s32 inspector_ui_scale (const RendererPlex *renderer);
+s32 inspector_ui_measure (const RendererPlex *renderer, s32 base_pixels);
 void operations_set_fullscreen (bool enabled);
 void operations_set_paused_frame_info (const FrameInfo *frame_info);
 

@@ -18,7 +18,6 @@ enum
   COMMAND_SPEED_UP,
   COMMAND_SLOW_DOWN,
   COMMAND_COUNT,
-  COMMAND_FONT_SCALE = 2,
   COMMAND_ROW_PADDING = 10,
   COMMAND_PANEL_MARGIN = 16
 };
@@ -164,25 +163,32 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
   CommandPaletteRows rows;
   const char *title = "COMMAND PALETTE (CTRL+P)";
   s32 scale, max_text_width, panel_width, panel_height, panel_left, panel_top,
-      font_height, row_height, title_height, row_top, text_width, i;
+      font_height, row_height, title_height, row_top, text_width, margin,
+      padding, i;
   u32 text_color;
 
   assert (renderer != NULL && pool != NULL && command_palette_open);
 
-  scale = renderer->w >= 400 ? COMMAND_FONT_SCALE : 1;
+  scale = inspector_ui_scale (renderer);
+  margin = inspector_ui_measure (renderer, COMMAND_PANEL_MARGIN);
+  padding = inspector_ui_measure (renderer, COMMAND_ROW_PADDING);
   font_height = RENDERER_FONT_5X7_HEIGHT * scale;
-  row_height = font_height + COMMAND_ROW_PADDING;
-  title_height = font_height + 10;
+  row_height = font_height + padding;
+  title_height = font_height + inspector_ui_measure (renderer, 10);
   max_text_width = (s32)strlen (title);
   for (i = 0; i < COMMAND_COUNT; ++i)
     max_text_width = MAX (max_text_width, (s32)strlen (command_names[i]));
   max_text_width *= RENDERER_FONT_5X7_ADVANCE * scale;
-  panel_width = MIN (renderer->w, max_text_width + 2 * COMMAND_PANEL_MARGIN);
-  panel_height = 16 + title_height + 8 + COMMAND_COUNT * row_height + 12;
+  panel_width = MIN (renderer->w, max_text_width + 2 * margin);
+  panel_height = inspector_ui_measure (renderer, 16) + title_height
+                 + inspector_ui_measure (renderer, 8)
+                 + COMMAND_COUNT * row_height
+                 + inspector_ui_measure (renderer, 12);
   panel_height = MIN (renderer->h, panel_height);
   panel_left = (renderer->w - panel_width) / 2;
   panel_top = (renderer->h - panel_height) / 2;
-  row_top = panel_top + 16 + title_height + 8;
+  row_top = panel_top + inspector_ui_measure (renderer, 16) + title_height
+            + inspector_ui_measure (renderer, 8);
 
   rows = (CommandPaletteRows){
     renderer,
@@ -201,7 +207,8 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
   text_width = (s32)strlen (title) * RENDERER_FONT_5X7_ADVANCE * scale;
   commands_draw_text (renderer, title,
                       panel_left + (panel_width - text_width) / 2,
-                      panel_top + 8, rgba (255, 255, 255, 255), scale);
+                      panel_top + inspector_ui_measure (renderer, 8),
+                      rgba (255, 255, 255, 255), scale);
 
   for (i = 0; i < COMMAND_COUNT; ++i)
     {

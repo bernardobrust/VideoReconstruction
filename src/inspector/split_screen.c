@@ -542,7 +542,8 @@ split_screen_draw_pane_border (RendererPlex *display, s32 pane)
   if (pane_w == 0)
     return;
 
-  border_width = MIN (3, MIN (pane_w, display->h));
+  border_width
+      = MIN (inspector_ui_measure (display, 3), MIN (pane_w, display->h));
   border_color = pane == selected_pane || split_screen_is_mirrored ()
                      ? rgba (255, 220, 0, 255)
                      : rgba (80, 80, 80, 255);
