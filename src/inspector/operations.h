@@ -21,10 +21,13 @@ typedef struct
 {
   // Source-image crop used by the render worker
   s32 zoom_x, zoom_y, zoom_w, zoom_h;
-  // Selection rectangle in display coordinates
-  s32 drag_start_x, drag_start_y, drag_cur_x, drag_cur_y;
-  bool is_dragging, show_data_overlay;
+  bool show_data_overlay;
+  bool block_inspection_open;
+  AVMotionVector inspected_block;
+  s32 pane, inspection_pane;
 } OperationsRenderState;
+
+typedef struct InspectorPlayback InspectorPlayback;
 
 // Copy operation state under the inspector state lock before worker rendering
 // so input can continue updating the live state during a frame.
@@ -55,15 +58,14 @@ void operations_render_frame (const RendererPlex *source,
                               RendererPlex *destination, RendererPool *pool,
                               const OperationsRenderState *state,
                               const FrameInfo *frame_info);
-void operations_draw_selection_box (RendererPlex *renderer, s32 pane);
 // Redraw and present the current frame when paused state changes
 void operations_render_paused (PlatformState *platform_state,
                                RendererPlex *renderer);
 bool operations_take_paused_redraw_request (void);
-bool operations_take_split_selection_redraw_request (void);
 
 // Update zoom, overlay, playback, and timeline controls from current input
-void process_input (PlatformState *platform_state);
+void process_input (PlatformState *platform_state,
+                   InspectorPlayback *playback);
 // Update the timeline from input and report whether its state changed
 bool timeline_process_input (bool allow_frame_step);
 // Pause playback without clearing queued frame-step requests

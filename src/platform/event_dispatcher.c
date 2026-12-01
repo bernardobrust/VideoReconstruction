@@ -132,6 +132,14 @@ platform_dispatch_events (void)
         case MouseMove:
           input_set_mouse_pos (ev.x, ev.y);
           break;
+        case MouseWheelUp:
+          input_set_mouse_pos (ev.x, ev.y);
+          input_add_mouse_wheel_delta (1);
+          break;
+        case MouseWheelDown:
+          input_set_mouse_pos (ev.x, ev.y);
+          input_add_mouse_wheel_delta (-1);
+          break;
         case MouseLeftPress:
           input_set_mouse_pos (ev.x, ev.y);
           input_set_mouse_button_pressed (MOUSE_LEFT);

@@ -75,6 +75,8 @@ typedef enum
   MouseRightPress,
   MouseRightRelease,
   MouseMove,
+  MouseWheelUp,
+  MouseWheelDown,
 } EventType;
 
 typedef struct

@@ -91,6 +91,21 @@ input_is_mouse_button_just_released (MouseButton button)
 }
 
 void
+input_add_mouse_wheel_delta (s32 delta)
+{
+  input_state.mouse_wheel_delta += delta;
+}
+
+s32
+input_take_mouse_wheel_delta (void)
+{
+  s32 delta = input_state.mouse_wheel_delta;
+
+  input_state.mouse_wheel_delta = 0;
+  return delta;
+}
+
+void
 input_get_mouse_pos (s32 *x, s32 *y)
 {
   if (x)

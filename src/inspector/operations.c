@@ -11,6 +11,7 @@
 #include "operations.h"
 #include "performance.h"
 #include "platform.h"
+#include "playback.h"
 #include "renderer.h"
 #include "renderer_pool.h"
 #include "split_screen.h"
@@ -39,27 +40,28 @@ u32 *clean_frame_buffer = NULL, *overlay_frame_buffer = NULL;
 s32 *scale_x_map = NULL;
 RendererPlex *current_renderer = NULL;
 persist FrameInfo current_frame_info = { -1, AV_NOPTS_VALUE, 0, 0, 0.0 };
+global bool block_inspection_open = false;
+global AVMotionVector inspected_block = { 0 };
+global s32 inspection_pane = 0;
 
-bool is_dragging = false, is_panning = false, needs_paused_redraw = true;
-bool split_selection_redraw_pending = false;
+bool is_panning = false, needs_paused_redraw = true;
 bool show_data_overlay[2] = { true, true };
 AVMotionVector *current_motion_vectors = NULL;
 s32 current_motion_vector_count = 0, current_motion_vector_capacity = 0;
-s32 drag_start_x = 0, drag_start_y = 0, drag_cur_x = 0, drag_cur_y = 0;
 s32 pan_start_x = 0, pan_start_y = 0;
 ZoomRect pan_start_zoom[2];
 
-local void zoom_process_input (void);
+local void zoom_process_input (InspectorPlayback *playback);
 local void zoom_match_pane (s32 source, s32 target);
 local void scale_image_rows (void *arg, s32 first_row, s32 end_row);
 local void scale_image_region (u32 *src, s32 src_w, s32 src_h, s32 zx, s32 zy,
                                s32 zw, s32 zh, u32 *dst, s32 dst_w, s32 dst_h,
                                RendererPool *pool);
-local void draw_selection_box (s32 x1, s32 y1, s32 x2, s32 y2,
-                               RendererPlex *renderer);
-
-const u32 fill_color
-    = 1684327679; // Precomputed from rgba (100, 180, 255, 100)
+local void operations_draw_inspected_block (RendererPlex *renderer,
+                                            bool inspection_open,
+                                            const AVMotionVector *block);
+local void operations_draw_block_inspection_panel (RendererPlex *renderer,
+                                                   bool inspection_open);
 
 local void
 add_array_size (u64 *total, u64 count, u64 element_size)
@@ -148,7 +150,6 @@ operations_init (RendererPlex *renderer, Arena *arena)
   push_zoom (base_rect, 0);
   push_zoom (base_rect, 1);
 
-  is_dragging = false;
   is_panning = false;
   needs_paused_redraw = true;
 }
@@ -188,9 +189,11 @@ operations_set_paused_frame_info (const FrameInfo *frame_info)
 }
 
 void
-process_input (PlatformState *p)
+process_input (PlatformState *p, InspectorPlayback *playback)
 {
   bool split_input_changed, timeline_changed;
+
+  assert (playback != NULL);
 
   if (commands_process_input (p))
     return;
@@ -276,7 +279,7 @@ process_input (PlatformState *p)
 #endif
     }
 
-  zoom_process_input ();
+  zoom_process_input (playback);
 }
 
 void
@@ -321,13 +324,11 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
   state->zoom_y = zoom.y;
   state->zoom_w = zoom.w;
   state->zoom_h = zoom.h;
-  state->is_dragging = is_dragging;
   state->show_data_overlay = show_data_overlay[pane];
-  state->drag_start_x = drag_start_x;
-  state->drag_start_y = drag_start_y;
-  state->drag_cur_x = drag_cur_x;
-  state->drag_cur_y = drag_cur_y;
-  state->is_dragging = state->is_dragging && !split_screen_is_enabled ();
+  state->block_inspection_open = block_inspection_open;
+  state->inspected_block = inspected_block;
+  state->pane = pane;
+  state->inspection_pane = inspection_pane;
 }
 
 local void
@@ -362,6 +363,74 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
     }
 }
 
+local void
+operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
+                                 const AVMotionVector *block)
+{
+  assert (renderer != NULL && block != NULL);
+
+  s32 x, y, right, bottom, border_width;
+  u32 color;
+
+  if (!inspection_open)
+    return;
+
+  x = block->dst_x;
+  y = block->dst_y;
+  right = x + block->w - 1;
+  bottom = y + block->h - 1;
+  border_width = MIN (inspector_ui_measure (renderer, 2),
+                      MIN (block->w, block->h));
+  color = rgba (255, 230, 32, 255);
+
+  draw_rectangle (x, y, right, y + border_width - 1, color, renderer);
+  draw_rectangle (x, bottom - border_width + 1, right, bottom, color,
+                  renderer);
+  draw_rectangle (x, y, x + border_width - 1, bottom, color, renderer);
+  draw_rectangle (right - border_width + 1, y, right, bottom, color,
+                  renderer);
+}
+
+local void
+operations_draw_block_inspection_panel (RendererPlex *renderer,
+                                        bool inspection_open)
+{
+  assert (renderer != NULL);
+
+  const char *text = "info for block";
+  s32 panel_top, scale, margin, line_width, i, x, y;
+  u32 background, border;
+
+  if (!inspection_open)
+    return;
+
+  panel_top = renderer->h * 3 / 4;
+  scale = inspector_ui_scale (renderer);
+  margin = inspector_ui_measure (renderer, 8);
+  line_width = inspector_ui_measure (renderer, 2);
+  background = rgba (20, 26, 34, 255);
+  border = rgba (132, 170, 210, 255);
+
+  draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1,
+                  background, renderer);
+  draw_rectangle (0, panel_top, renderer->w - 1,
+                  MIN (renderer->h - 1, panel_top + line_width - 1), border,
+                  renderer);
+
+  x = margin;
+  y = panel_top + margin;
+  for (i = 0; text[i] != '\0'; ++i)
+    {
+      draw_character (text[i], x, y, scale, rgba (255, 255, 255, 255),
+                      renderer);
+      x += RENDERER_FONT_5X7_ADVANCE * scale;
+    }
+
+  draw_character ('x', renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale,
+                  panel_top + margin, scale, rgba (255, 255, 255, 255),
+                  renderer);
+}
+
 void
 operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                        const OperationsRenderState *state,
@@ -369,6 +438,8 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
 {
   assert (state != NULL);
   assert (frame_info != NULL);
+
+  s32 video_height;
 
   if (!clean_frame_buffer || !renderer)
     return;
@@ -384,14 +455,20 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
           current_motion_vectors, current_motion_vector_count, &source, pool);
     }
 
+  operations_draw_inspected_block (
+      &(RendererPlex){ renderer->w, renderer->h, overlay_frame_buffer },
+      state->block_inspection_open, &state->inspected_block);
+  video_height = state->block_inspection_open
+                     ? MAX (1, renderer->h * 3 / 4)
+                     : renderer->h;
+
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h,
                       state->zoom_x, state->zoom_y, state->zoom_w,
                       state->zoom_h, renderer->image_buffer, renderer->w,
-                      renderer->h, pool);
+                      video_height, pool);
   draw_frame_info (renderer, frame_info);
-  if (state->is_dragging)
-    draw_selection_box (state->drag_start_x, state->drag_start_y,
-                        state->drag_cur_x, state->drag_cur_y, renderer);
+  operations_draw_block_inspection_panel (renderer,
+                                          state->block_inspection_open);
 }
 
 void
@@ -404,72 +481,49 @@ operations_render_frame (const RendererPlex *source,
 {
   RendererPlex overlay_source;
   u32 *source_buffer;
+  s32 video_height;
+  bool inspect_this_pane;
 
   assert (source != NULL && destination != NULL && state != NULL
           && frame_info != NULL && motion_vector_count >= 0
           && (motion_vectors != NULL || motion_vector_count == 0));
 
+  inspect_this_pane
+      = state->block_inspection_open
+        && (!split_screen_is_enabled ()
+            || state->pane == state->inspection_pane);
   source_buffer = source->image_buffer;
-  if (state->show_data_overlay)
+  if (state->show_data_overlay
+      || inspect_this_pane)
     {
       memcpy (overlay_frame_buffer, source_buffer,
               (u64)source->w * source->h * sizeof (u32));
       overlay_source
           = (RendererPlex){ source->w, source->h, overlay_frame_buffer };
-      renderer_draw_motion_vectors (motion_vectors, motion_vector_count,
-                                    &overlay_source, pool);
+      if (state->show_data_overlay)
+        renderer_draw_motion_vectors (motion_vectors, motion_vector_count,
+                                      &overlay_source, pool);
       source_buffer = overlay_frame_buffer;
     }
+
+  if (inspect_this_pane)
+    {
+      overlay_source
+          = (RendererPlex){ source->w, source->h, source_buffer };
+      operations_draw_inspected_block (&overlay_source, true,
+                                       &state->inspected_block);
+    }
+
+  video_height = inspect_this_pane
+                     ? MAX (1, destination->h * 3 / 4)
+                     : destination->h;
 
   scale_image_region (source_buffer, source->w, source->h, state->zoom_x,
                       state->zoom_y, state->zoom_w, state->zoom_h,
                       destination->image_buffer, destination->w,
-                      destination->h, pool);
+                      video_height, pool);
   draw_frame_info (destination, frame_info);
-  if (state->is_dragging)
-    draw_selection_box (state->drag_start_x, state->drag_start_y,
-                        state->drag_cur_x, state->drag_cur_y, destination);
-}
-
-void
-operations_draw_selection_box (RendererPlex *renderer, s32 pane)
-{
-  s32 selected_pane, selected_left, selected_width, target_left, target_width;
-  s32 x1, x2;
-
-  assert (renderer != NULL && pane >= 0 && pane < 2);
-
-  if (!is_dragging
-      || (pane != split_screen_get_selected_pane ()
-          && !split_screen_is_mirrored ()))
-    return;
-
-  x1 = drag_start_x;
-  x2 = drag_cur_x;
-  selected_pane = split_screen_get_selected_pane ();
-  if (pane != selected_pane)
-    {
-      selected_left = selected_pane == 0 ? 0 : renderer->w / 2;
-      selected_width
-          = selected_pane == 0 ? renderer->w / 2 : renderer->w - selected_left;
-      target_left = pane == 0 ? 0 : renderer->w / 2;
-      target_width = pane == 0 ? renderer->w / 2 : renderer->w - target_left;
-      if (selected_width == 0)
-        return;
-
-      x1 = target_left
-           + (s32)(((s64)clamp_s32 (drag_start_x - selected_left, 0,
-                                    selected_width)
-                    * target_width)
-                   / selected_width);
-      x2 = target_left
-           + (s32)(((s64)clamp_s32 (drag_cur_x - selected_left, 0,
-                                    selected_width)
-                    * target_width)
-                   / selected_width);
-    }
-
-  draw_selection_box (x1, drag_start_y, x2, drag_cur_y, renderer);
+  operations_draw_block_inspection_panel (destination, inspect_this_pane);
 }
 
 void
@@ -477,9 +531,9 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
 {
   ZoomRect cur;
   RendererPlex split_source;
+  s32 video_height;
 
-  if (!clean_frame_buffer || !renderer || !p
-      || (!needs_paused_redraw && !is_dragging))
+  if (!clean_frame_buffer || !renderer || !p || !needs_paused_redraw)
     return;
 
   cur = get_current_zoom (
@@ -494,9 +548,16 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
       renderer_draw_motion_vectors (
           current_motion_vectors, current_motion_vector_count, &source, NULL);
     }
+
+  operations_draw_inspected_block (
+      &(RendererPlex){ renderer->w, renderer->h, overlay_frame_buffer },
+      block_inspection_open, &inspected_block);
+  video_height = block_inspection_open && !split_screen_is_enabled ()
+                     ? MAX (1, renderer->h * 3 / 4)
+                     : renderer->h;
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h, cur.x,
                       cur.y, cur.w, cur.h, renderer->image_buffer, renderer->w,
-                      renderer->h, NULL);
+                      video_height, NULL);
   draw_frame_info (renderer, &current_frame_info);
   if (split_screen_is_enabled ())
     {
@@ -508,9 +569,8 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
       split_screen_compose_pane (renderer, &split_source, 1);
     }
 
-  if (is_dragging)
-    draw_selection_box (drag_start_x, drag_start_y, drag_cur_x, drag_cur_y,
-                        renderer);
+  if (!split_screen_is_enabled ())
+    operations_draw_block_inspection_panel (renderer, block_inspection_open);
 
   platform_present (p);
   needs_paused_redraw = false;
@@ -521,19 +581,8 @@ operations_take_paused_redraw_request (void)
 {
   bool requested;
 
-  requested = needs_paused_redraw || is_dragging;
+  requested = needs_paused_redraw;
   needs_paused_redraw = false;
-
-  return requested;
-}
-
-bool
-operations_take_split_selection_redraw_request (void)
-{
-  bool requested;
-
-  requested = split_selection_redraw_pending;
-  split_selection_redraw_pending = false;
 
   return requested;
 }

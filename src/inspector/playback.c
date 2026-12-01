@@ -466,9 +466,12 @@ systems_thread (void *arg)
               frame.renderer->image_buffer,
               (u64)playback->display->w * playback->display->h * sizeof (u32));
 
+      // Protect the shared frame snapshot from input and paused redraws
+      platform_mutex_lock (&playback->state_mutex);
       operations_on_frame_decoded (playback->render_target,
                                    frame.motion_vectors,
                                    frame.motion_vector_count);
+      platform_mutex_unlock (&playback->state_mutex);
       frame_info = (FrameInfo){
         frame.frame_number,
         video_frame_timestamp (playback->video, frame.frame_number),
@@ -580,7 +583,7 @@ inspector_playback_process_input (InspectorPlayback *playback,
   platform_mutex_lock (&playback->state_mutex);
 
   split_was_enabled = split_screen_is_enabled ();
-  process_input (platform_state);
+  process_input (platform_state, playback);
   split_command_requested = commands_take_split_toggle_request ();
 
   if (split_command_requested && !split_was_enabled
@@ -680,12 +683,6 @@ inspector_playback_update (InspectorPlayback *playback,
       if (split_screen_is_enabled ())
         {
           if (commands_take_restore_request ())
-            {
-              split_screen_redraw_cached_frames (playback);
-              playback->frame_ready = true;
-            }
-
-          if (operations_take_split_selection_redraw_request ())
             {
               split_screen_redraw_cached_frames (playback);
               playback->frame_ready = true;

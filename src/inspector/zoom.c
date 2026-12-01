@@ -84,30 +84,6 @@ scale_image_region (u32 *src, s32 src_w, s32 src_h, s32 zx, s32 zy, s32 zw,
 }
 
 local void
-draw_selection_box (s32 x1, s32 y1, s32 x2, s32 y2, RendererPlex *renderer)
-{
-  s32 min_x = MIN (x1, x2), max_x = MAX (x1, x2);
-  s32 min_y = MIN (y1, y2), max_y = MAX (y1, y2);
-
-  if (split_screen_is_enabled ())
-    {
-      s32 border_width = MIN (inspector_ui_measure (renderer, 1),
-                              MIN (max_x - min_x + 1, max_y - min_y + 1));
-
-      draw_rectangle_t (min_x, min_y, max_x, min_y + border_width - 1,
-                        fill_color, renderer);
-      draw_rectangle_t (min_x, max_y - border_width + 1, max_x, max_y,
-                        fill_color, renderer);
-      draw_rectangle_t (min_x, min_y, min_x + border_width - 1, max_y,
-                        fill_color, renderer);
-      draw_rectangle_t (max_x - border_width + 1, min_y, max_x, max_y,
-                        fill_color, renderer);
-    }
-  else
-    draw_rectangle_t (min_x, min_y, max_x, max_y, fill_color, renderer);
-}
-
-local void
 zoom_match_pane (s32 source, s32 target)
 {
   assert (source >= 0 && source < 2 && target >= 0 && target < 2);
@@ -118,143 +94,267 @@ zoom_match_pane (s32 source, s32 target)
 }
 
 local void
-zoom_apply_selection (void)
+zoom_close_block_inspector (void)
 {
-  s32 sx1, sx2, sy1, sy2, new_w, new_h, new_x1, new_x2, new_y1, new_y2;
-  s32 pane, first_pane, pane_count, pane_x, pane_w, action_pane;
-  bool zoom_changed;
-  ZoomRect cur, next_zoom;
-
-  is_dragging = false;
-  split_selection_redraw_pending = false;
-  needs_paused_redraw = true;
-
-  if (!current_renderer)
+  if (!block_inspection_open)
     return;
 
-  pane = split_screen_is_enabled () ? split_screen_get_selected_pane () : 0;
-  pane_x
-      = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2 : 0;
+  block_inspection_open = false;
+  inspection_pane = 0;
+  needs_paused_redraw = true;
+}
+
+local bool
+zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
+                   s32 mouse_y)
+{
+  ZoomRect zoom, base_zoom;
+  FrameQueueFrame frame = { 0 };
+  const AVMotionVector *mv;
+  const AVMotionVector *motion_vectors;
+  AVMotionVector selected_block;
+  u64 area, smallest_area;
+  s64 source_x, source_y, center_x, center_y;
+  s32 i, selected, zoom_w, zoom_h, max_x, max_y, video_height, pane_x,
+      pane_w, motion_vector_count;
+  bool was_open, same_inspection_pane, frame_acquired;
+
+  if (current_renderer == NULL || playback == NULL || pane < 0 || pane > 1)
+    return false;
+
+  was_open = block_inspection_open;
+  same_inspection_pane = was_open && pane == inspection_pane;
+  if (!split_screen_is_enabled ())
+    pane = 0;
+
+  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
+                                                    : 0;
   pane_w = split_screen_is_enabled ()
                ? (pane == 0 ? current_renderer->w / 2
                             : current_renderer->w - pane_x)
                : current_renderer->w;
-  if (pane_w == 0)
-    return;
+  if (pane_w <= 0 || mouse_x < pane_x || mouse_x >= pane_x + pane_w
+      || mouse_y < 0 || mouse_y >= current_renderer->h
+      || !show_data_overlay[pane])
+    return false;
 
-  sx1 = MIN (drag_start_x, drag_cur_x) - pane_x;
-  sx2 = MAX (drag_start_x, drag_cur_x) - pane_x;
-  sy1 = MIN (drag_start_y, drag_cur_y);
-  sy2 = MAX (drag_start_y, drag_cur_y);
+  video_height = was_open && pane == inspection_pane
+                     ? MAX (1, current_renderer->h * 3 / 4)
+                     : current_renderer->h;
+  if (mouse_y >= video_height)
+    return false;
 
-  sx1 = clamp_s32 (sx1, 0, pane_w);
-  sx2 = clamp_s32 (sx2, 0, pane_w);
-  sy1 = clamp_s32 (sy1, 0, current_renderer->h);
-  sy2 = clamp_s32 (sy2, 0, current_renderer->h);
+  zoom = get_current_zoom (pane);
+  source_x = zoom.x + ((s64)(mouse_x - pane_x) * zoom.w) / pane_w;
+  source_y = zoom.y + ((s64)mouse_y * zoom.h) / video_height;
 
-  // Only zoom selections at least 8x8, the smallest AV1 block
-  if (sx2 - sx1 < 8 || sy2 - sy1 < 8)
-    return;
-
-  first_pane = split_screen_is_mirrored () ? 0 : pane;
-  pane_count = split_screen_is_mirrored () ? 2 : 1;
-  zoom_changed = false;
-  for (action_pane = first_pane; action_pane < first_pane + pane_count;
-       ++action_pane)
+  frame_acquired = false;
+  if (split_screen_is_enabled ())
     {
-      cur = get_current_zoom (action_pane);
-      new_x1 = cur.x + (s32)(((s64)sx1 * cur.w) / pane_w);
-      new_y1 = cur.y + (s32)(((s64)sy1 * cur.h) / current_renderer->h);
-      new_x2 = cur.x + (s32)(((s64)sx2 * cur.w) / pane_w);
-      new_y2 = cur.y + (s32)(((s64)sy2 * cur.h) / current_renderer->h);
+      s64 frame_number = split_screen_get_frame_number (pane);
 
-      // Integer mapping can collapse a small screen selection to zero source
-      // pixels after a few zoom levels. Keep the crop valid so later zooms
-      // work
-      new_w = MAX (1, new_x2 - new_x1);
-      new_h = MAX (1, new_y2 - new_y1);
-      new_w = MIN (new_w, current_renderer->w);
-      new_h = MIN (new_h, current_renderer->h);
-      new_x1 = clamp_s32 (new_x1, 0, current_renderer->w - new_w);
-      new_y1 = clamp_s32 (new_y1, 0, current_renderer->h - new_h);
+      if (frame_number < 0
+          || frame_queue_history_find (&playback->decoded_frames, frame_number,
+                                       &frame)
+                 != 0)
+        return false;
 
-      if (new_x1 != cur.x || new_y1 != cur.y || new_w != cur.w
-          || new_h != cur.h)
+      frame_acquired = true;
+      motion_vectors = frame.motion_vectors;
+      motion_vector_count = frame.motion_vector_count;
+    }
+  else
+    {
+      motion_vectors = current_motion_vectors;
+      motion_vector_count = current_motion_vector_count;
+    }
+
+  selected = -1;
+  smallest_area = UINT64_MAX;
+
+  for (i = 0; i < motion_vector_count; ++i)
+    {
+      mv = &motion_vectors[i];
+      if (mv->w <= 0 || mv->h <= 0 || source_x < mv->dst_x
+          || source_x >= (s64)mv->dst_x + mv->w || source_y < mv->dst_y
+          || source_y >= (s64)mv->dst_y + mv->h)
+        continue;
+
+      area = (u64)mv->w * (u64)mv->h;
+      if (area < smallest_area)
         {
-          next_zoom = (ZoomRect){ new_x1, new_y1, new_w, new_h };
-          push_zoom (next_zoom, action_pane);
-          zoom_changed = true;
+          selected = i;
+          smallest_area = area;
         }
     }
 
-#ifndef NDEBUG
-  if (zoom_changed)
+  if (selected < 0)
     {
-      cur = get_current_zoom (pane);
-      printf ("Zoom in: [%d, %d, %dx%d] (zoom level: %d)\n", cur.x, cur.y,
-              cur.w, cur.h, (s32)zoom_stack[pane].len - 1);
-    }
-#endif
-}
-local void
-zoom_process_input (void)
-{
-  s32 mx, my, pane, first_pane, pane_count, pane_w, action_pane;
-  bool left_pressed, left_just_pressed, left_just_released, right_pressed,
-      right_just_pressed, right_just_released;
-#ifndef NDEBUG
-  ZoomRect cur;
-#endif
+      if (frame_acquired)
+        frame_queue_history_release (&playback->decoded_frames, frame);
 
-  input_get_mouse_pos (&mx, &my);
-  pane = split_screen_is_enabled () ? split_screen_get_selected_pane () : 0;
-  first_pane = split_screen_is_mirrored () ? 0 : pane;
-  pane_count = split_screen_is_mirrored () ? 2 : 1;
+      return false;
+    }
+
+  assert (zoom_stack[pane].len > 0);
+  selected_block = motion_vectors[selected];
+  if (frame_acquired)
+    frame_queue_history_release (&playback->decoded_frames, frame);
+
+  base_zoom = zoom;
+  if (!was_open || pane != inspection_pane)
+    inspection_pane = pane;
+  inspected_block = selected_block;
+  zoom_w = same_inspection_pane
+               ? base_zoom.w
+               : MAX (1, (s32)((s64)base_zoom.w * 4 / 5));
+  zoom_h = same_inspection_pane
+               ? base_zoom.h
+               : MAX (1, (s32)((s64)base_zoom.h * 4 / 5));
+  center_x = (s64)inspected_block.dst_x + inspected_block.w / 2;
+  center_y = (s64)inspected_block.dst_y + inspected_block.h / 2;
+  max_x = current_renderer->w - zoom_w;
+  max_y = current_renderer->h - zoom_h;
+  zoom = base_zoom;
+  zoom.x = clamp_s32 ((s32)(center_x - zoom_w / 2), 0, max_x);
+  zoom.y = clamp_s32 ((s32)(center_y - zoom_h / 2), 0, max_y);
+  zoom.w = zoom_w;
+  zoom.h = zoom_h;
+  zoom_stack[pane].items[zoom_stack[pane].len - 1] = zoom;
+  block_inspection_open = true;
+  if (!was_open)
+    timeline_pause ();
+  needs_paused_redraw = true;
+
+  return true;
+}
+
+local void
+zoom_apply_wheel (s32 pane, s32 mouse_x, s32 mouse_y, s32 delta)
+{
+  s32 pane_x, pane_w, video_height, local_x, first_pane, pane_count;
+  s32 step, action_pane, new_w, new_h, new_x, new_y, max_x, max_y;
+  s64 anchor_x, anchor_y;
+  ZoomRect current, next;
+
+  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
+                                                  : 0;
   pane_w = split_screen_is_enabled ()
                ? (pane == 0 ? current_renderer->w / 2
-                            : current_renderer->w - current_renderer->w / 2)
+                            : current_renderer->w - pane_x)
                : current_renderer->w;
-  left_pressed = input_is_mouse_button_pressed (MOUSE_LEFT);
-  left_just_pressed = input_is_mouse_button_just_pressed (MOUSE_LEFT);
-  left_just_released = input_is_mouse_button_just_released (MOUSE_LEFT);
+  video_height = block_inspection_open && pane == inspection_pane
+                     ? MAX (1, current_renderer->h * 3 / 4)
+                     : current_renderer->h;
+  local_x = mouse_x - pane_x;
+
+  if (pane_w <= 0 || local_x < 0 || local_x >= pane_w || mouse_y < 0
+      || mouse_y >= video_height)
+    return;
+
+  delta = clamp_s32 (delta, -8, 8);
+  first_pane = split_screen_is_mirrored () ? 0 : pane;
+  pane_count = split_screen_is_mirrored () ? 2 : 1;
+
+  for (step = 0; step < abs (delta); ++step)
+    for (action_pane = first_pane; action_pane < first_pane + pane_count;
+         ++action_pane)
+      {
+        current = get_current_zoom (action_pane);
+        anchor_x = current.x + ((s64)local_x * current.w) / pane_w;
+        anchor_y = current.y + ((s64)mouse_y * current.h) / video_height;
+        if (delta > 0)
+          {
+            new_w = MAX (1, current.w * 5 / 6);
+            new_h = MAX (1, current.h * 5 / 6);
+          }
+        else
+          {
+            new_w = (s32)MIN ((s64)current_renderer->w,
+                              (s64)current.w * 6 / 5);
+            new_h = (s32)MIN ((s64)current_renderer->h,
+                              (s64)current.h * 6 / 5);
+          }
+
+        if (new_w == current.w && new_h == current.h)
+          continue;
+
+        new_x = (s32)(anchor_x - ((s64)local_x * new_w) / pane_w);
+        new_y = (s32)(anchor_y - ((s64)mouse_y * new_h) / video_height);
+        max_x = current_renderer->w - new_w;
+        max_y = current_renderer->h - new_h;
+        next = (ZoomRect){ clamp_s32 (new_x, 0, max_x),
+                           clamp_s32 (new_y, 0, max_y), new_w, new_h };
+        push_zoom (next, action_pane);
+      }
+
+  needs_paused_redraw = true;
+}
+
+local void
+zoom_process_input (InspectorPlayback *playback)
+{
+  s32 mx, my, pane, pane_x, pane_w, scale, margin, panel_top, close_left,
+      close_top, video_height, wheel_delta, action_pane, wheel_pane;
+  s32 source_delta_x, source_delta_y, max_x, max_y;
+  bool right_pressed, right_just_pressed, right_just_released;
+  ZoomRect current, next;
+
+  input_get_mouse_pos (&mx, &my);
+  wheel_delta = input_take_mouse_wheel_delta ();
+  pane = split_screen_is_enabled () ? split_screen_get_selected_pane () : 0;
+  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
+                                                  : 0;
+  pane_w = split_screen_is_enabled ()
+               ? (pane == 0 ? current_renderer->w / 2
+                            : current_renderer->w - pane_x)
+               : current_renderer->w;
+
+  if (block_inspection_open && !split_screen_is_enabled ()
+      && inspection_pane != 0)
+    zoom_close_block_inspector ();
+
+  if (block_inspection_open && pane == inspection_pane)
+    {
+      scale = inspector_ui_scale (current_renderer);
+      margin = inspector_ui_measure (current_renderer, 8);
+      panel_top = current_renderer->h * 3 / 4;
+      video_height = MAX (1, panel_top);
+      close_left = pane_w
+                   - (margin * 3 + RENDERER_FONT_5X7_WIDTH * scale) * pane_w
+                         / current_renderer->w;
+      close_top = panel_top + margin + 7 * scale;
+
+      if (my >= panel_top && mx >= pane_x + close_left
+          && mx < pane_x + pane_w && my < close_top)
+        {
+          if (input_is_mouse_button_just_pressed (MOUSE_LEFT))
+            {
+              zoom_close_block_inspector ();
+              return;
+            }
+        }
+
+      if (my >= video_height
+          && (input_was_mouse_button_just_pressed (MOUSE_LEFT)
+              || input_was_mouse_button_just_pressed (MOUSE_RIGHT)))
+        return;
+    }
+
+  if (input_is_mouse_button_just_pressed (MOUSE_LEFT)
+      && zoom_select_block (playback, pane, mx, my))
+    return;
+
   right_pressed = input_is_mouse_button_pressed (MOUSE_RIGHT);
   right_just_pressed = input_is_mouse_button_just_pressed (MOUSE_RIGHT);
   right_just_released = input_is_mouse_button_just_released (MOUSE_RIGHT);
-
-  // Ctrl+Right Click undoes the last zoom level
-  if (input_is_key_pressed (CTRL) && right_just_pressed)
+  video_height = block_inspection_open && pane == inspection_pane
+                     ? MAX (1, current_renderer->h * 3 / 4)
+                     : current_renderer->h;
+  if (right_just_pressed && my >= video_height)
+    is_panning = false;
+  else if (right_just_pressed)
     {
-      if (is_dragging)
-        {
-          is_dragging = false;
-          split_selection_redraw_pending = true;
-          needs_paused_redraw = true;
-        }
-      else if (zoom_stack[pane].len > 1)
-        {
-          for (action_pane = first_pane; action_pane < first_pane + pane_count;
-               ++action_pane)
-            if (zoom_stack[action_pane].len > 1)
-              --zoom_stack[action_pane].len;
-#ifndef NDEBUG
-          cur = get_current_zoom (pane);
-          printf ("Zoom out (undo): [%d, %d, %dx%d] (zoom level: %d)\n", cur.x,
-                  cur.y, cur.w, cur.h, (s32)zoom_stack[pane].len - 1);
-#endif
-          needs_paused_redraw = true;
-        }
-    }
-
-  // Right Mouse Drag pans the current view
-  if (!input_is_key_pressed (CTRL) && right_just_pressed)
-    {
-      if (is_dragging)
-        {
-          is_dragging = false;
-          split_selection_redraw_pending = true;
-          needs_paused_redraw = true;
-        }
-
       is_panning = true;
       pan_start_x = mx;
       pan_start_y = my;
@@ -263,70 +363,36 @@ zoom_process_input (void)
     }
 
   if (is_panning && (right_pressed || right_just_released))
-    {
-      if (current_renderer != NULL && pane_w > 0
-          && (mx != pan_start_x || my != pan_start_y))
-        {
-          s64 source_delta_x, source_delta_y;
-          s32 max_x, max_y;
-          ZoomRect current_zoom, next_zoom;
+    for (action_pane = split_screen_is_mirrored () ? 0 : pane;
+         action_pane < (split_screen_is_mirrored () ? 2 : pane + 1);
+         ++action_pane)
+      {
+        current = pan_start_zoom[action_pane];
+        source_delta_x = (s32)((((s64)mx - pan_start_x) * current.w) / pane_w);
+        source_delta_y = (s32)(((s64)(my - pan_start_y) * current.h)
+                               / video_height);
+        max_x = current_renderer->w - current.w;
+        max_y = current_renderer->h - current.h;
+        next = current;
+        next.x = clamp_s32 (current.x - source_delta_x, 0, max_x);
+        next.y = clamp_s32 (current.y - source_delta_y, 0, max_y);
+        if (next.x != get_current_zoom (action_pane).x
+            || next.y != get_current_zoom (action_pane).y)
+          {
+            zoom_stack[action_pane]
+                .items[zoom_stack[action_pane].len - 1] = next;
+            needs_paused_redraw = true;
+          }
+      }
 
-          // Convert pointer movement to source pixels and move the crop
-          // opposite it
-          for (action_pane = first_pane; action_pane < first_pane + pane_count;
-               ++action_pane)
-            {
-              current_zoom = pan_start_zoom[action_pane];
-              source_delta_x
-                  = (((s64)mx - pan_start_x) * current_zoom.w) / pane_w;
-              source_delta_y = (((s64)my - pan_start_y) * current_zoom.h)
-                               / current_renderer->h;
-              max_x = current_renderer->w - current_zoom.w;
-              max_y = current_renderer->h - current_zoom.h;
-              next_zoom.x
-                  = clamp_s32 (current_zoom.x - (s32)source_delta_x, 0, max_x);
-              next_zoom.y
-                  = clamp_s32 (current_zoom.y - (s32)source_delta_y, 0, max_y);
-              next_zoom.w = current_zoom.w;
-              next_zoom.h = current_zoom.h;
-
-              if (next_zoom.x != current_zoom.x
-                  || next_zoom.y != current_zoom.y)
-                {
-                  zoom_stack[action_pane]
-                      .items[zoom_stack[action_pane].len - 1] = next_zoom;
-                  needs_paused_redraw = true;
-                }
-            }
-        }
-    }
-
-  if (is_panning && right_just_released)
+  if (right_just_released)
     is_panning = false;
 
-  // Ctrl+Left Click starts a zoom selection
-  if (input_is_key_pressed (CTRL) && left_just_pressed)
+  if (wheel_delta != 0)
     {
-      is_dragging = true;
-      drag_start_x = mx;
-      drag_start_y = my;
-      drag_cur_x = mx;
-      drag_cur_y = my;
-      split_selection_redraw_pending = true;
+      wheel_pane = split_screen_is_enabled () && mx >= current_renderer->w / 2
+                       ? 1
+                       : 0;
+      zoom_apply_wheel (wheel_pane, mx, my, wheel_delta);
     }
-
-  // Update the selection rectangle while dragging
-  if (is_dragging && left_pressed)
-    {
-      if (mx != drag_cur_x || my != drag_cur_y)
-        {
-          drag_cur_x = mx;
-          drag_cur_y = my;
-          split_selection_redraw_pending = true;
-        }
-    }
-
-  // Apply the selected rectangle as the next zoom level on release
-  if (is_dragging && (!left_pressed || left_just_released))
-    zoom_apply_selection ();
 }

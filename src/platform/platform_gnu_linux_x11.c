@@ -578,6 +578,10 @@ dispatch_event (PlatformState *platform_state, const u8 event[32])
         ev = is_press ? MouseLeftPress : MouseLeftRelease;
       else if (button == 3)
         ev = is_press ? MouseRightPress : MouseRightRelease;
+      else if (button == 4 && is_press)
+        ev = MouseWheelUp;
+      else if (button == 5 && is_press)
+        ev = MouseWheelDown;
       else
         return;
       platform_event_push (ev, mx, my);

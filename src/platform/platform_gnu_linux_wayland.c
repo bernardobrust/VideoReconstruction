@@ -914,8 +914,13 @@ handle_message (s32 fd, PlatformState *platform_state, byte **msg,
           if (opcode == 4)
             {
               buf_read_u32 (msg, msg_len);
-              buf_read_u32 (msg, msg_len);
-              buf_read_u32 (msg, msg_len);
+              u32 axis = buf_read_u32 (msg, msg_len);
+              s32 value = (s32)buf_read_u32 (msg, msg_len);
+
+              if (axis == 0 && value != 0)
+                platform_event_push (value < 0 ? MouseWheelUp
+                                               : MouseWheelDown,
+                                     state->mouse_x, state->mouse_y);
             }
         }
       else if (opcode == 6)

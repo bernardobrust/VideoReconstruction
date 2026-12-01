@@ -35,6 +35,7 @@ typedef struct
   BITMAPINFO bitmap_info;
   bool time_period_set;
   bool fullscreen;
+  s32 wheel_remainder;
   DWORD windowed_style;
   WINDOWPLACEMENT windowed_placement;
 } InternalState;
@@ -258,6 +259,40 @@ win32_window_proc (HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param)
                 s32 buf_x = (mx * state->width) / client_w;
                 s32 buf_y = (my * state->height) / client_h;
                 platform_event_push (MouseMove, buf_x, buf_y);
+              }
+          }
+        return 0;
+      }
+
+    case WM_MOUSEWHEEL:
+      {
+        if (platform_state != NULL && platform_state->internal_state != NULL)
+          {
+            InternalState *state
+                = (InternalState *)platform_state->internal_state;
+            RECT client_rect;
+            POINT point = { (s16)LOWORD (l_param), (s16)HIWORD (l_param) };
+
+            ScreenToClient (hwnd, &point);
+            GetClientRect (hwnd, &client_rect);
+            s32 client_w = client_rect.right - client_rect.left;
+            s32 client_h = client_rect.bottom - client_rect.top;
+            if (client_w > 0 && client_h > 0)
+              {
+                s32 buf_x = (point.x * state->width) / client_w;
+                s32 buf_y = (point.y * state->height) / client_h;
+
+                state->wheel_remainder += GET_WHEEL_DELTA_WPARAM (w_param);
+                while (state->wheel_remainder >= WHEEL_DELTA)
+                  {
+                    platform_event_push (MouseWheelUp, buf_x, buf_y);
+                    state->wheel_remainder -= WHEEL_DELTA;
+                  }
+                while (state->wheel_remainder <= -WHEEL_DELTA)
+                  {
+                    platform_event_push (MouseWheelDown, buf_x, buf_y);
+                    state->wheel_remainder += WHEEL_DELTA;
+                  }
               }
           }
         return 0;

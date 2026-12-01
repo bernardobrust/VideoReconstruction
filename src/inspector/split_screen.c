@@ -607,7 +607,6 @@ split_screen_compose_pane (RendererPlex *display, const RendererPlex *source,
     }
 
   split_screen_draw_pane_border (display, pane);
-  operations_draw_selection_box (display, pane);
 }
 
 void

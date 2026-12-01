@@ -24,10 +24,13 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **M:** Toggle mirror mode (actions in one pane mirrored in the other)
 - **A:** Adjust the other pane to match the selected pane
 - **R:** Go back to beggining of the video
-- **Ctrl + Left Mouse Button:** Drag to select and zoom into a region
-- **Ctrl + Right Mouse Button:** Undo the most recent zoom level
+- **Mouse wheel:** Zoom in or out around the cursor
 - **Right Mouse Button:** Drag to pan the current zoom
+- **Left click on a motion-vector block:** Pause and open block inspection; click another visible block to switch selection, or click the pane's `x` to close it
 - **Ctrl + P:** Open the command palette and pause playback
+
+While block inspection is open, zoom and pan gestures continue to work in the
+video area. In split screen, block inspection follows the pane under the mouse.
 
 In the command palette, use the arrow keys to select a command, **Enter** to
 run it, and **Esc** or **Ctrl + P** to close the palette

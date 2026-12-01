@@ -53,6 +53,9 @@ commands_process_input (PlatformState *platform_state)
 {
   assert (platform_state != NULL);
 
+  if (command_palette_open)
+    input_take_mouse_wheel_delta ();
+
   bool keys[KEY_VALUE_COUNT];
   bool up_pressed, down_pressed;
   s32 key;
@@ -65,6 +68,7 @@ commands_process_input (PlatformState *platform_state)
       command_palette_open = true;
       command_selected = 0;
       command_palette_redraw = true;
+      input_take_mouse_wheel_delta ();
       timeline_pause ();
       needs_paused_redraw = true;
 

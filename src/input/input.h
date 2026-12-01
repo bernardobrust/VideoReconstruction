@@ -50,6 +50,7 @@ typedef struct
   bool mouse_buttons_just_pressed[2];
   bool mouse_buttons_just_released[2];
   s32 mouse_x, mouse_y;
+  s32 mouse_wheel_delta;
   bool ctrl_mod, shift_mod;
 } InputPlex;
 
@@ -61,6 +62,8 @@ bool input_is_mouse_button_just_pressed (MouseButton button);
 // Check for a pending press without consuming it
 bool input_was_mouse_button_just_pressed (MouseButton button);
 bool input_is_mouse_button_just_released (MouseButton button);
+void input_add_mouse_wheel_delta (s32 delta);
+s32 input_take_mouse_wheel_delta (void);
 
 void input_get_mouse_pos (s32 *x, s32 *y);
 void input_set_mouse_pos (s32 x, s32 y);
