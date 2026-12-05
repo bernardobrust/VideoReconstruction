@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <string.h>
 
+#include "colors.h"
 #include "commands.h"
 #include "input.h"
 #include "operations.h"
@@ -202,9 +203,9 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
     panel_top + panel_height - 1,
     row_top + command_selected * row_height,
     row_top + (command_selected + 1) * row_height - 1,
-    rgba (20, 26, 34, 255),
-    rgba (48, 82, 118, 255),
-    rgba (132, 170, 210, 255),
+    INSPECTOR_COLOR_PANEL_BACKGROUND,
+    INSPECTOR_COLOR_PALETTE_HIGHLIGHT,
+    INSPECTOR_COLOR_PANEL_BORDER,
   };
   renderer_pool_run_rows (pool, renderer->h, commands_draw_rows, &rows);
 
@@ -212,14 +213,14 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
   commands_draw_text (renderer, title,
                       panel_left + (panel_width - text_width) / 2,
                       panel_top + inspector_ui_measure (renderer, 8),
-                      rgba (255, 255, 255, 255), scale);
+                      INSPECTOR_COLOR_WHITE, scale);
 
   for (i = 0; i < COMMAND_COUNT; ++i)
     {
       text_width
           = (s32)strlen (command_names[i]) * RENDERER_FONT_5X7_ADVANCE * scale;
-      text_color = i == command_selected ? rgba (255, 255, 255, 255)
-                                         : rgba (190, 200, 212, 255);
+      text_color = i == command_selected ? INSPECTOR_COLOR_WHITE
+                                         : INSPECTOR_COLOR_MUTED_TEXT;
       commands_draw_text (renderer, command_names[i],
                           panel_left + (panel_width - text_width) / 2,
                           row_top + i * row_height

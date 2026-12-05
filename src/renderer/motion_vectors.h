@@ -6,6 +6,15 @@
 #include "renderer.h"
 #include "renderer_pool.h"
 
+// Tune how vector magnitude, arrow size, and overlay opacity appear
+#define RENDERER_MV_MAX_MAGNITUDE 90.0f
+#define RENDERER_MV_DISPLAY_LENGTH_DIVISOR 48.0f
+#define RENDERER_MV_ARROW_THICKNESS 2
+#define RENDERER_MV_ARROW_MARGIN 4
+#define RENDERER_MV_ARROW_ALPHA 104u
+#define RENDERER_MV_BLOCK_ALPHA 48u
+#define RENDERER_MV_ZERO_BLOCK_COLOR 0x30FFFFFFu
+
 // Set display dimensions used to scale motion-vector drawing density
 void
 renderer_motion_vectors_set_display_resolution (ScreenResolution resolution);

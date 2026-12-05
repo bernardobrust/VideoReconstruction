@@ -6,20 +6,16 @@
 #include <math.h>
 #include <stdio.h>
 
-// We may want to calculate this based on the display's dimensions
-const f32 MAX_MOTION_MAGNITUDE = 90.0f;
-f32 MAX_DISPLAY_LENGTH = 15.0f;
-// Neutral color for blocks with zero motion
-const u32 MOTION_BLOCK_COLOR = 0x30FFFFFF;
+global f32 max_display_length = 15.0f;
 
 void
 renderer_motion_vectors_set_display_resolution (ScreenResolution resolution)
 {
   if (resolution.width > 0 && resolution.height > 0)
-    MAX_DISPLAY_LENGTH
+    max_display_length
         = (f32)(resolution.width < resolution.height ? resolution.width
                                                      : resolution.height)
-          / 48.0f;
+          / RENDERER_MV_DISPLAY_LENGTH_DIVISOR;
 }
 
 typedef struct
@@ -35,7 +31,8 @@ local void
 process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
                        s32 row_offset)
 {
-  const s32 thickness = 2, arrow_margin = 4;
+  const s32 thickness = RENDERER_MV_ARROW_THICKNESS,
+            arrow_margin = RENDERER_MV_ARROW_MARGIN;
   s32 center_x, center_y, start_x, start_y, raw_end_x, raw_end_y;
   s32 arrow_min_y, arrow_max_y, end_x, end_y;
   f32 dx, dy, raw_len, normalized, motion_factor, display_len, scale;
@@ -44,7 +41,8 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
 
   center_x = (s32)(mv->w / 2);
   center_y = (s32)(mv->h / 2);
-  // The displayed block is in the destination frame, so vectors start there
+  // The destination is the current block and the source is its reference
+  // position. The source sign separately identifies past or future frames
   start_x = (s32)mv->dst_x + center_x;
   start_y = (s32)mv->dst_y + center_y;
   raw_end_x = (s32)mv->src_x + center_x;
@@ -66,12 +64,15 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
   dy = (f32)(raw_end_y - start_y);
   start_y -= row_offset;
   raw_len = hypot_f32 (dx, dy);
-  normalized = clamp_f32 (raw_len / MAX_MOTION_MAGNITUDE, 0.0f, 1.0f);
+  normalized = clamp_f32 (raw_len / RENDERER_MV_MAX_MAGNITUDE, 0.0f, 1.0f);
   motion_factor = sqrtf (normalized);
   arrow_color = interpolate_color_br (motion_factor);
-  arrow_color = (arrow_color & 0x00FFFFFF) | (104u << 24);
-  block_color = raw_len == 0.0f ? MOTION_BLOCK_COLOR
-                                : (arrow_color & 0x00FFFFFF) | (48u << 24);
+  arrow_color = (arrow_color & 0x00FFFFFF)
+                | (RENDERER_MV_ARROW_ALPHA << 24);
+  block_color = raw_len == 0.0f
+                    ? RENDERER_MV_ZERO_BLOCK_COLOR
+                    : (arrow_color & 0x00FFFFFF)
+                          | (RENDERER_MV_BLOCK_ALPHA << 24);
 
   if (block_intersects)
     draw_rectangle_t ((s32)mv->dst_x, (s32)mv->dst_y - row_offset,
@@ -82,7 +83,7 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
   if (raw_len == 0.0f)
     return;
 
-  display_len = MIN (raw_len, MAX_DISPLAY_LENGTH);
+  display_len = MIN (raw_len, max_display_length);
   scale = display_len / raw_len;
   end_x = start_x + (s32)roundf (dx * scale);
   end_y = start_y + (s32)roundf (dy * scale);

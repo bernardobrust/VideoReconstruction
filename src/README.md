@@ -6,8 +6,10 @@ This project only uses C, the build system is a separate C file [`nob.c`](nob.c)
 - A C11 compatible compiler, tested mainly with `gcc` on GNU + Linux, `cl` (a.k.a msvc) on Windows (make sure you are using a 64-bit version)
 - `curl` on both platforms to download the modified libraries when needed
 - `unzip` on GNU + Linux or `tar` on Windows to extract the library bundle
+
 **Optional:**
-- `python` with `numpy` and `matplotlib` for generating the test videos
+- Python with NumPy, Matplotlib, and IPython for generating the test videos
+- An FFmpeg writer with AV1 encoding support for the generation scripts
 
 The modified FFmpeg and dav1d libraries are downloaded from the project's "releases" page on GitHub the first time you build if they are missing
 

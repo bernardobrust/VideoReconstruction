@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "basic.h"
+#include "colors.h"
 #include "commands.h"
 #include "dyn_arr.h"
 #include "input.h"
@@ -358,7 +359,7 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
   for (i = 0; text[i] != '\0'; ++i)
     {
       draw_character (text[i], x, inspector_ui_measure (renderer, 4), scale,
-                      0xFFFFFFFF, renderer);
+                      INSPECTOR_COLOR_WHITE, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 }
@@ -381,7 +382,7 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
   bottom = y + block->h - 1;
   border_width = MIN (inspector_ui_measure (renderer, 2),
                       MIN (block->w, block->h));
-  color = rgba (255, 230, 32, 255);
+  color = INSPECTOR_COLOR_SELECTED_BLOCK;
 
   draw_rectangle (x, y, right, y + border_width - 1, color, renderer);
   draw_rectangle (x, bottom - border_width + 1, right, bottom, color,
@@ -408,8 +409,8 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   scale = inspector_ui_scale (renderer);
   margin = inspector_ui_measure (renderer, 8);
   line_width = inspector_ui_measure (renderer, 2);
-  background = rgba (20, 26, 34, 255);
-  border = rgba (132, 170, 210, 255);
+  background = INSPECTOR_COLOR_PANEL_BACKGROUND;
+  border = INSPECTOR_COLOR_PANEL_BORDER;
 
   draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1,
                   background, renderer);
@@ -421,13 +422,12 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   y = panel_top + margin;
   for (i = 0; text[i] != '\0'; ++i)
     {
-      draw_character (text[i], x, y, scale, rgba (255, 255, 255, 255),
-                      renderer);
+      draw_character (text[i], x, y, scale, INSPECTOR_COLOR_WHITE, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 
   draw_character ('x', renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale,
-                  panel_top + margin, scale, rgba (255, 255, 255, 255),
+                  panel_top + margin, scale, INSPECTOR_COLOR_WHITE,
                   renderer);
 }
 
@@ -587,8 +587,7 @@ operations_take_paused_redraw_request (void)
   return requested;
 }
 
-// Keep the inspector implementation in one translation unit, investigate if
-// it's ok
+// These modules share file-local state and helpers in one translation unit
 #include "commands.c"
 #include "split_screen.c"
 #include "timeline.c"

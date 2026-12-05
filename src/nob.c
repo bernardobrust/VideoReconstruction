@@ -13,7 +13,7 @@
 #define LIBS_DIR "lib/"
 #define TEST_VIDEO_DIR "test_files/videos/"
 
-global const byte *test_data_scripts[] = {
+global const byte *const test_data_scripts[] = {
   "banana_simple.py",
   "bouncing_square.py",
   "circle_blurry_translation.py",
@@ -28,7 +28,7 @@ global const byte *test_data_scripts[] = {
   "square_to_triangle.py",
 };
 
-global const byte *test_video_names[] = {
+global const byte *const test_video_names[] = {
   "banana_translation.mkv",
   "square_bouncing.mkv",
   "blurry_ball_moving_right.mkv",
@@ -42,23 +42,6 @@ global const byte *test_video_names[] = {
   "square_moving_right.mkv",
   "square_expand_contract.mkv",
   "square_to_triangle.mkv",
-};
-
-global const byte *test_data_output_names[] = {
-  "banana_translation.mkv",
-  "square_bouncing.mkv",
-  "blurry_ball_moving_right.mkv",
-  "different_speeds.mkv",
-  "rotating_ellipse.mkv",
-  "identical_motion.mkv",
-  "occlusion.mkv",
-  "crossing_different_squares.mkv",
-  "crossing_identical_squares.mkv",
-  "stationary_square_moving_gradient.mkv",
-  "square_moving_right.mkv",
-  "square_expand_contract.mkv",
-  "square_to_triangle.mkv",
-  "square_to_triangle.mp4",
 };
 
 local bool
@@ -82,11 +65,26 @@ test_data_exists (void)
 }
 
 local bool
+move_test_video (const byte *name)
+{
+  const byte *destination;
+
+  destination = nob_temp_sprintf ("%s%s", TEST_VIDEO_DIR, name);
+  if (!nob_file_exists (name))
+    {
+      nob_log (NOB_WARNING, "Expected generated video %s was not found", name);
+      return false;
+    }
+
+  return nob_rename (name, destination);
+}
+
+local bool
 generate_test_data (void)
 {
   s32 i;
   const s32 script_count = (s32)ARRAY_LEN (test_data_scripts);
-  const s32 output_count = (s32)ARRAY_LEN (test_data_output_names);
+  const s32 video_count = (s32)ARRAY_LEN (test_video_names);
   bool success;
 
   if (!nob_mkdir_if_not_exists ("test_files/")
@@ -114,23 +112,12 @@ generate_test_data (void)
       nob_cmd_free (cmd);
     }
 
-  for (i = 0; i < output_count; ++i)
-    {
-      const byte *video_path
-          = nob_temp_sprintf ("%s%s", TEST_VIDEO_DIR,
-                              test_data_output_names[i]);
+  for (i = 0; i < video_count; ++i)
+    if (!move_test_video (test_video_names[i]))
+      success = false;
 
-      if (!nob_file_exists (test_data_output_names[i]))
-        {
-          nob_log (NOB_WARNING, "Expected generated video %s was not found",
-                   test_data_output_names[i]);
-          success = false;
-          continue;
-        }
-
-      if (!nob_rename (test_data_output_names[i], video_path))
-        success = false;
-    }
+  if (!move_test_video ("square_to_triangle.mp4"))
+    success = false;
 
   return success;
 }
@@ -147,7 +134,7 @@ prompt_for_test_data (void)
   fflush (stdout);
   response = getchar ();
   if (response == 'y' || response == 'Y')
-    generate_test_data ();
+    (void)generate_test_data ();
 }
 
 // Helper functions
@@ -379,9 +366,6 @@ main (s32 argc, byte **argv)
 {
   NOB_GO_REBUILD_URSELF (argc, argv);
 
-  if (!nob_mkdir_if_not_exists (BUILD_DIR))
-    return EXIT_FAILURE;
-
   // CLI parsing
   byte **target = flag_str ("target", "", "Target to build");
   byte **platform = flag_str ("platform", "", "Platform to build");
@@ -395,6 +379,9 @@ main (s32 argc, byte **argv)
 
   argc = flag_rest_argc ();
   argv = flag_rest_argv ();
+
+  if (str_eq (*target, "test_data"))
+    return generate_test_data () ? EXIT_SUCCESS : EXIT_FAILURE;
 
   // Default values
   if ((*platform)[0] == '\0')
@@ -433,23 +420,15 @@ main (s32 argc, byte **argv)
   // Validation
   bool valid_target = str_eq (*target, "inspector")
                       || str_eq (*target, "reconstructor")
-                      || str_eq (*target, "tests")
-                      || str_eq (*target, "test_data");
+                      || str_eq (*target, "tests");
 
   if (!valid_target)
     {
       nob_log (NOB_ERROR,
                "Invalid target, use one of "
-               "'inspector', 'reconstructor', 'tests', 'test_data' or "
-               "'pull_libs'");
+               "'inspector', 'reconstructor', 'tests' or 'pull_libs'");
       return EXIT_FAILURE;
     }
-
-  if (str_eq (*target, "test_data"))
-    return generate_test_data () ? EXIT_SUCCESS : EXIT_FAILURE;
-
-  if (str_eq (*target, "tests") && !test_data_exists ())
-    prompt_for_test_data ();
 
   bool valid_platform = str_eq (*platform, "gnu_linux_x11")
                         || str_eq (*platform, "gnu_linux_wayland")
@@ -470,6 +449,12 @@ main (s32 argc, byte **argv)
                "Invalid build type, use one of 'debug' or 'release'");
       return EXIT_FAILURE;
     }
+
+  if (str_eq (*target, "tests") && !test_data_exists ())
+    prompt_for_test_data ();
+
+  if (!nob_mkdir_if_not_exists (BUILD_DIR))
+    return EXIT_FAILURE;
 
   nob_log (INFO, "Building target: %s, for platform: %s", *target, *platform);
   nob_log (INFO, "Build mode: %s", *mode);

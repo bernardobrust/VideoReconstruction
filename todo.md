@@ -1,13 +1,10 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
 - Test responsiveness on other display sizes
-- Clean up code
 - Check how reference frame for generated motion vectors affects the vector
 
 ### Per-file basis
-- @IMPROVEMENT, inspector/ - Define colors as macros
 - @IMPROVEMENT, inspector/ - Check if including c files directly in `operations.c` is a good idea
-- @IMPROVEMENT, renderer/ - Define colors and sensitivities, adjustably
 
 ## Checklists
 ### Modified libraries

@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "basic.h"
+#include "colors.h"
 #include "decode.h"
 #include "input.h"
 #include "operations.h"
@@ -545,8 +546,8 @@ split_screen_draw_pane_border (RendererPlex *display, s32 pane)
   border_width
       = MIN (inspector_ui_measure (display, 3), MIN (pane_w, display->h));
   border_color = pane == selected_pane || split_screen_is_mirrored ()
-                     ? rgba (255, 220, 0, 255)
-                     : rgba (80, 80, 80, 255);
+                     ? INSPECTOR_COLOR_SELECTED_PANE
+                     : INSPECTOR_COLOR_INACTIVE_PANE;
   if (border_width > 0)
     {
       draw_rectangle (first_x, 0, first_x + pane_w - 1, border_width - 1,
