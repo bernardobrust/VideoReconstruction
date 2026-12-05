@@ -2,6 +2,7 @@
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
 - Test responsiveness on other display sizes
 - Clean up code
+- Check how reference frame for generated motion vectors affects the vector
 
 ### Per-file basis
 - @IMPROVEMENT, inspector/ - Define colors as macros
@@ -41,7 +42,7 @@ We'll add a lot more stuff here as the project advances
 - [x] Modified library integration for Windows
 - [x] Modified library integration for GNU + Linux (I'll likely do this from a native machine to make sure every step works)
 - [ ] Check the compilation flags of the libraries, optimize as much as possible
-- [ ] Get testing data (For test fixtures)
+- [x] Get testing data (For test fixtures)
 
 ### Performance
 - [x] Separate threads for rendering and video decoding

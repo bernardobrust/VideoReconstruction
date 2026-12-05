@@ -10,10 +10,10 @@ nob.old
 *.pdb
 
 # Big files, see the main sources.md for where to get some
-test_files
 src/lib/windows
 src/lib/gnu_linux
 *.mp4
+*.mkv
 *.dat
 
 # Debug information
