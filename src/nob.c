@@ -11,6 +11,144 @@
 
 #define BUILD_DIR "build/"
 #define LIBS_DIR "lib/"
+#define TEST_VIDEO_DIR "test_files/videos/"
+
+global const byte *test_data_scripts[] = {
+  "banana_simple.py",
+  "bouncing_square.py",
+  "circle_blurry_translation.py",
+  "different_speeds",
+  "elipsis_spinning.py",
+  "identical_motion.py",
+  "occluder.py",
+  "square_cross_2_var.py",
+  "square_gradient_mode.py",
+  "square_monotonic_movement.py",
+  "square_size_change.py",
+  "square_to_triangle.py",
+};
+
+global const byte *test_video_names[] = {
+  "banana_translation.mkv",
+  "square_bouncing.mkv",
+  "blurry_ball_moving_right.mkv",
+  "different_speeds.mkv",
+  "rotating_ellipse.mkv",
+  "identical_motion.mkv",
+  "occlusion.mkv",
+  "crossing_different_squares.mkv",
+  "crossing_identical_squares.mkv",
+  "stationary_square_moving_gradient.mkv",
+  "square_moving_right.mkv",
+  "square_expand_contract.mkv",
+  "square_to_triangle.mkv",
+};
+
+global const byte *test_data_output_names[] = {
+  "banana_translation.mkv",
+  "square_bouncing.mkv",
+  "blurry_ball_moving_right.mkv",
+  "different_speeds.mkv",
+  "rotating_ellipse.mkv",
+  "identical_motion.mkv",
+  "occlusion.mkv",
+  "crossing_different_squares.mkv",
+  "crossing_identical_squares.mkv",
+  "stationary_square_moving_gradient.mkv",
+  "square_moving_right.mkv",
+  "square_expand_contract.mkv",
+  "square_to_triangle.mkv",
+  "square_to_triangle.mp4",
+};
+
+local bool
+test_data_exists (void)
+{
+  s32 i;
+  const s32 video_count = (s32)ARRAY_LEN (test_video_names);
+  bool found_all;
+
+  found_all = true;
+  for (i = 0; i < video_count; ++i)
+    if (!nob_file_exists (nob_temp_sprintf (
+            "%s%s", TEST_VIDEO_DIR, test_video_names[i])))
+      {
+        nob_log (NOB_WARNING, "Missing video fixture: %s%s", TEST_VIDEO_DIR,
+                 test_video_names[i]);
+        found_all = false;
+      }
+
+  return found_all;
+}
+
+local bool
+generate_test_data (void)
+{
+  s32 i;
+  const s32 script_count = (s32)ARRAY_LEN (test_data_scripts);
+  const s32 output_count = (s32)ARRAY_LEN (test_data_output_names);
+  bool success;
+
+  if (!nob_mkdir_if_not_exists ("test_files/")
+      || !nob_mkdir_if_not_exists (TEST_VIDEO_DIR))
+    return false;
+
+  success = true;
+  for (i = 0; i < script_count; ++i)
+    {
+      Nob_Cmd cmd = { 0 };
+      const byte *script_path
+          = nob_temp_sprintf ("test_files/source/%s", test_data_scripts[i]);
+
+#ifdef _WIN32
+      nob_cmd_append (&cmd, "python", script_path);
+#else
+      nob_cmd_append (&cmd, "python3", script_path);
+#endif
+      if (!nob_cmd_run (&cmd))
+        {
+          nob_log (NOB_WARNING, "Failed to run test data script %s",
+                   test_data_scripts[i]);
+          success = false;
+        }
+      nob_cmd_free (cmd);
+    }
+
+  for (i = 0; i < output_count; ++i)
+    {
+      const byte *video_path
+          = nob_temp_sprintf ("%s%s", TEST_VIDEO_DIR,
+                              test_data_output_names[i]);
+
+      if (!nob_file_exists (test_data_output_names[i]))
+        {
+          nob_log (NOB_WARNING, "Expected generated video %s was not found",
+                   test_data_output_names[i]);
+          success = false;
+          continue;
+        }
+
+      if (!nob_rename (test_data_output_names[i], video_path))
+        success = false;
+    }
+
+  return success;
+}
+
+local void
+prompt_for_test_data (void)
+{
+  s32 response;
+
+  nob_log (NOB_WARNING,
+           "Video test files are missing. Some video-dependent tests cannot "
+           "run without them.");
+  printf ("Generate the test files with Python now? [y/N]: ");
+  fflush (stdout);
+  response = getchar ();
+  if (response == 'y' || response == 'Y')
+    generate_test_data ();
+}
 
 // Helper functions
 local bool
@@ -295,15 +433,23 @@ main (s32 argc, byte **argv)
   // Validation
   bool valid_target = str_eq (*target, "inspector")
                       || str_eq (*target, "reconstructor")
-                      || str_eq (*target, "tests");
+                      || str_eq (*target, "tests")
+                      || str_eq (*target, "test_data");
 
   if (!valid_target)
     {
       nob_log (NOB_ERROR,
                "Invalid target, use one of "
-               "'inspector', 'reconstructor', 'tests' or 'pull_libs'");
+               "'inspector', 'reconstructor', 'tests', 'test_data' or "
+               "'pull_libs'");
       return EXIT_FAILURE;
     }
+
+  if (str_eq (*target, "test_data"))
+    return generate_test_data () ? EXIT_SUCCESS : EXIT_FAILURE;
+
+  if (str_eq (*target, "tests") && !test_data_exists ())
+    prompt_for_test_data ();
 
   bool valid_platform = str_eq (*platform, "gnu_linux_x11")
                         || str_eq (*platform, "gnu_linux_wayland")

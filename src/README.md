@@ -2,9 +2,12 @@
 This project only uses C, the build system is a separate C file [`nob.c`](nob.c) (check the structure section)
 
 ### Requirements:
+**Required:**
 - A C11 compatible compiler, tested mainly with `gcc` on GNU + Linux, `cl` (a.k.a msvc) on Windows (make sure you are using a 64-bit version)
 - `curl` on both platforms to download the modified libraries when needed
 - `unzip` on GNU + Linux or `tar` on Windows to extract the library bundle
+**Optional:**
+- `python` with `numpy` and `matplotlib` for generating the test videos
 
 The modified FFmpeg and dav1d libraries are downloaded from the project's "releases" page on GitHub the first time you build if they are missing
 
@@ -19,7 +22,8 @@ Now you can compile the project with:
 
 The platform libraries are pulled if they are not found. You will be asked if you want to download them now; accept for the project to build
 
-- TARGET: inspector | reconstructor | tests (see below) | pull (see below)
+- TARGET: inspector | reconstructor | tests (see below) | test_data (see below)
+  | pull (see below)
 - PLATFORM (optional, autodetects if not provided): gnu_linux_x11 | gnu_linux_wayland | windows
 - MODE (optional, defaults to debug): debug | release
 
@@ -53,6 +57,18 @@ List of tests (to be expanded):
 - renderer: color, rasterization, geometry, and transparency tests
 - threading: platform independent multithreading and frame/render pooling tests
 
+The generated video fixtures are stored in `test_files/videos/`. Generate them
+with `./nob -target test_data`; this runs every script in `test_files/source/`
+and moves the generated videos into that directory. The scripts require Python
+and their Python dependencies, including Matplotlib, NumPy, IPython, and an
+FFmpeg writer with AV1 encoding support.
+
+When building `-target tests`, nob checks for the generated `.mkv` fixtures in
+`test_files/videos/`. If any are missing, it names the missing fixture and asks
+whether to generate them.
+Declining still builds the test executable, but tests that need video fixtures
+will not be runnable.
+
 ### Hooks
 #### Formatting hook
 To enable the formatting hook for this clone, run:
@@ -73,8 +89,9 @@ This includes the following directories:
 8. `math`, the mathematical functions and objects used in the code
 1. `platform`, with the platform layers for GNU + Linux (X11 and Wayland) and Windows
 3. `renderer`, the source code for the software renderer
-7. `test_files`, files used to test the correctness of the programs. For now this is empty as I didn't write any tests that directly require video data, but I recommend checking the sources for where to get some testing data
-8. `tests`, unit tests
+7. `test_files/source`, Python scripts that generate deterministic video data
+8. `test_files/videos`, generated videos used by video-dependent tests
+9. `tests`, unit tests
 
 The following are present in `lib/` (the `.h` files are in there):
 - [nob](https://github.com/tsoding/nob.h), the build system (by TSoding)
