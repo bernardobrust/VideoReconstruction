@@ -416,6 +416,7 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   assert (renderer != NULL && block != NULL);
 
   char text[3][80];
+  const char *reference_direction;
   f64 magnitude;
   s32 panel_top, scale, margin, line_width, row, x, y, max_x, dx, dy;
   u32 background, border;
@@ -434,8 +435,11 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   dx = (s32)block->src_x - block->dst_x;
   dy = (s32)block->src_y - block->dst_y;
   magnitude = sqrt ((f64)dx * dx + (f64)dy * dy);
-  snprintf (text[0], sizeof (text[0]), "BLOCK %u X %u REF %+d",
-            (unsigned)block->w, (unsigned)block->h, block->source);
+  reference_direction = block->source < 0   ? "PAST"
+                        : block->source > 0 ? "FUTURE"
+                                            : "UNKNOWN";
+  snprintf (text[0], sizeof (text[0]), "BLOCK %u X %u REF %s",
+            (unsigned)block->w, (unsigned)block->h, reference_direction);
   snprintf (text[1], sizeof (text[1]), "DST (%d %d) SRC (%d %d)", block->dst_x,
             block->dst_y, block->src_x, block->src_y);
   snprintf (text[2], sizeof (text[2]), "MV (%+d %+d) MAG %.2f", dx, dy,
