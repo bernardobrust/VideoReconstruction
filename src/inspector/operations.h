@@ -65,7 +65,7 @@ bool operations_take_paused_redraw_request (void);
 
 // Update zoom, overlay, playback, and timeline controls from current input
 void process_input (PlatformState *platform_state,
-                   InspectorPlayback *playback);
+                    InspectorPlayback *playback);
 // Update the timeline from input and report whether its state changed
 bool timeline_process_input (bool allow_frame_step);
 // Pause playback without clearing queued frame-step requests

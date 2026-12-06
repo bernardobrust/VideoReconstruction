@@ -67,12 +67,10 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
   normalized = clamp_f32 (raw_len / RENDERER_MV_MAX_MAGNITUDE, 0.0f, 1.0f);
   motion_factor = sqrtf (normalized);
   arrow_color = interpolate_color_br (motion_factor);
-  arrow_color = (arrow_color & 0x00FFFFFF)
-                | (RENDERER_MV_ARROW_ALPHA << 24);
-  block_color = raw_len == 0.0f
-                    ? RENDERER_MV_ZERO_BLOCK_COLOR
-                    : (arrow_color & 0x00FFFFFF)
-                          | (RENDERER_MV_BLOCK_ALPHA << 24);
+  arrow_color = (arrow_color & 0x00FFFFFF) | (RENDERER_MV_ARROW_ALPHA << 24);
+  block_color = raw_len == 0.0f ? RENDERER_MV_ZERO_BLOCK_COLOR
+                                : (arrow_color & 0x00FFFFFF)
+                                      | (RENDERER_MV_BLOCK_ALPHA << 24);
 
   if (block_intersects)
     draw_rectangle_t ((s32)mv->dst_x, (s32)mv->dst_y - row_offset,

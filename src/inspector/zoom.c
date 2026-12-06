@@ -115,8 +115,8 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   AVMotionVector selected_block;
   u64 area, smallest_area;
   s64 source_x, source_y, center_x, center_y;
-  s32 i, selected, zoom_w, zoom_h, max_x, max_y, video_height, pane_x,
-      pane_w, motion_vector_count;
+  s32 i, selected, zoom_w, zoom_h, max_x, max_y, video_height, pane_x, pane_w,
+      motion_vector_count;
   bool was_open, same_inspection_pane, frame_acquired;
 
   if (current_renderer == NULL || playback == NULL || pane < 0 || pane > 1)
@@ -127,8 +127,8 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   if (!split_screen_is_enabled ())
     pane = 0;
 
-  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
-                                                    : 0;
+  pane_x
+      = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2 : 0;
   pane_w = split_screen_is_enabled ()
                ? (pane == 0 ? current_renderer->w / 2
                             : current_renderer->w - pane_x)
@@ -205,12 +205,10 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   if (!was_open || pane != inspection_pane)
     inspection_pane = pane;
   inspected_block = selected_block;
-  zoom_w = same_inspection_pane
-               ? base_zoom.w
-               : MAX (1, (s32)((s64)base_zoom.w * 4 / 5));
-  zoom_h = same_inspection_pane
-               ? base_zoom.h
-               : MAX (1, (s32)((s64)base_zoom.h * 4 / 5));
+  zoom_w = same_inspection_pane ? base_zoom.w
+                                : MAX (1, (s32)((s64)base_zoom.w * 4 / 5));
+  zoom_h = same_inspection_pane ? base_zoom.h
+                                : MAX (1, (s32)((s64)base_zoom.h * 4 / 5));
   center_x = (s64)inspected_block.dst_x + inspected_block.w / 2;
   center_y = (s64)inspected_block.dst_y + inspected_block.h / 2;
   max_x = current_renderer->w - zoom_w;
@@ -237,8 +235,8 @@ zoom_apply_wheel (s32 pane, s32 mouse_x, s32 mouse_y, s32 delta)
   s64 anchor_x, anchor_y;
   ZoomRect current, next;
 
-  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
-                                                  : 0;
+  pane_x
+      = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2 : 0;
   pane_w = split_screen_is_enabled ()
                ? (pane == 0 ? current_renderer->w / 2
                             : current_renderer->w - pane_x)
@@ -270,10 +268,10 @@ zoom_apply_wheel (s32 pane, s32 mouse_x, s32 mouse_y, s32 delta)
           }
         else
           {
-            new_w = (s32)MIN ((s64)current_renderer->w,
-                              (s64)current.w * 6 / 5);
-            new_h = (s32)MIN ((s64)current_renderer->h,
-                              (s64)current.h * 6 / 5);
+            new_w
+                = (s32)MIN ((s64)current_renderer->w, (s64)current.w * 6 / 5);
+            new_h
+                = (s32)MIN ((s64)current_renderer->h, (s64)current.h * 6 / 5);
           }
 
         if (new_w == current.w && new_h == current.h)
@@ -303,8 +301,8 @@ zoom_process_input (InspectorPlayback *playback)
   input_get_mouse_pos (&mx, &my);
   wheel_delta = input_take_mouse_wheel_delta ();
   pane = split_screen_is_enabled () ? split_screen_get_selected_pane () : 0;
-  pane_x = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2
-                                                  : 0;
+  pane_x
+      = split_screen_is_enabled () && pane == 1 ? current_renderer->w / 2 : 0;
   pane_w = split_screen_is_enabled ()
                ? (pane == 0 ? current_renderer->w / 2
                             : current_renderer->w - pane_x)
@@ -325,8 +323,8 @@ zoom_process_input (InspectorPlayback *playback)
                          / current_renderer->w;
       close_top = panel_top + margin + 7 * scale;
 
-      if (my >= panel_top && mx >= pane_x + close_left
-          && mx < pane_x + pane_w && my < close_top)
+      if (my >= panel_top && mx >= pane_x + close_left && mx < pane_x + pane_w
+          && my < close_top)
         {
           if (input_is_mouse_button_just_pressed (MOUSE_LEFT))
             {
@@ -369,8 +367,8 @@ zoom_process_input (InspectorPlayback *playback)
       {
         current = pan_start_zoom[action_pane];
         source_delta_x = (s32)((((s64)mx - pan_start_x) * current.w) / pane_w);
-        source_delta_y = (s32)(((s64)(my - pan_start_y) * current.h)
-                               / video_height);
+        source_delta_y
+            = (s32)(((s64)(my - pan_start_y) * current.h) / video_height);
         max_x = current_renderer->w - current.w;
         max_y = current_renderer->h - current.h;
         next = current;
@@ -379,8 +377,8 @@ zoom_process_input (InspectorPlayback *playback)
         if (next.x != get_current_zoom (action_pane).x
             || next.y != get_current_zoom (action_pane).y)
           {
-            zoom_stack[action_pane]
-                .items[zoom_stack[action_pane].len - 1] = next;
+            zoom_stack[action_pane].items[zoom_stack[action_pane].len - 1]
+                = next;
             needs_paused_redraw = true;
           }
       }

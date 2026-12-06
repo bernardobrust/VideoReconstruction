@@ -53,8 +53,8 @@ test_data_exists (void)
 
   found_all = true;
   for (i = 0; i < video_count; ++i)
-    if (!nob_file_exists (nob_temp_sprintf (
-            "%s%s", TEST_VIDEO_DIR, test_video_names[i])))
+    if (!nob_file_exists (
+            nob_temp_sprintf ("%s%s", TEST_VIDEO_DIR, test_video_names[i])))
       {
         nob_log (NOB_WARNING, "Missing video fixture: %s%s", TEST_VIDEO_DIR,
                  test_video_names[i]);

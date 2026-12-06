@@ -918,8 +918,7 @@ handle_message (s32 fd, PlatformState *platform_state, byte **msg,
               s32 value = (s32)buf_read_u32 (msg, msg_len);
 
               if (axis == 0 && value != 0)
-                platform_event_push (value < 0 ? MouseWheelUp
-                                               : MouseWheelDown,
+                platform_event_push (value < 0 ? MouseWheelUp : MouseWheelDown,
                                      state->mouse_x, state->mouse_y);
             }
         }

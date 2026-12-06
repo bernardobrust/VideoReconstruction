@@ -380,16 +380,15 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
   y = block->dst_y;
   right = x + block->w - 1;
   bottom = y + block->h - 1;
-  border_width = MIN (inspector_ui_measure (renderer, 2),
-                      MIN (block->w, block->h));
+  border_width
+      = MIN (inspector_ui_measure (renderer, 2), MIN (block->w, block->h));
   color = INSPECTOR_COLOR_SELECTED_BLOCK;
 
   draw_rectangle (x, y, right, y + border_width - 1, color, renderer);
   draw_rectangle (x, bottom - border_width + 1, right, bottom, color,
                   renderer);
   draw_rectangle (x, y, x + border_width - 1, bottom, color, renderer);
-  draw_rectangle (right - border_width + 1, y, right, bottom, color,
-                  renderer);
+  draw_rectangle (right - border_width + 1, y, right, bottom, color, renderer);
 }
 
 local void
@@ -412,8 +411,8 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   background = INSPECTOR_COLOR_PANEL_BACKGROUND;
   border = INSPECTOR_COLOR_PANEL_BORDER;
 
-  draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1,
-                  background, renderer);
+  draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1, background,
+                  renderer);
   draw_rectangle (0, panel_top, renderer->w - 1,
                   MIN (renderer->h - 1, panel_top + line_width - 1), border,
                   renderer);
@@ -427,8 +426,7 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
     }
 
   draw_character ('x', renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale,
-                  panel_top + margin, scale, INSPECTOR_COLOR_WHITE,
-                  renderer);
+                  panel_top + margin, scale, INSPECTOR_COLOR_WHITE, renderer);
 }
 
 void
@@ -458,9 +456,8 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
   operations_draw_inspected_block (
       &(RendererPlex){ renderer->w, renderer->h, overlay_frame_buffer },
       state->block_inspection_open, &state->inspected_block);
-  video_height = state->block_inspection_open
-                     ? MAX (1, renderer->h * 3 / 4)
-                     : renderer->h;
+  video_height = state->block_inspection_open ? MAX (1, renderer->h * 3 / 4)
+                                              : renderer->h;
 
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h,
                       state->zoom_x, state->zoom_y, state->zoom_w,
@@ -488,13 +485,11 @@ operations_render_frame (const RendererPlex *source,
           && frame_info != NULL && motion_vector_count >= 0
           && (motion_vectors != NULL || motion_vector_count == 0));
 
-  inspect_this_pane
-      = state->block_inspection_open
-        && (!split_screen_is_enabled ()
-            || state->pane == state->inspection_pane);
+  inspect_this_pane = state->block_inspection_open
+                      && (!split_screen_is_enabled ()
+                          || state->pane == state->inspection_pane);
   source_buffer = source->image_buffer;
-  if (state->show_data_overlay
-      || inspect_this_pane)
+  if (state->show_data_overlay || inspect_this_pane)
     {
       memcpy (overlay_frame_buffer, source_buffer,
               (u64)source->w * source->h * sizeof (u32));
@@ -508,20 +503,18 @@ operations_render_frame (const RendererPlex *source,
 
   if (inspect_this_pane)
     {
-      overlay_source
-          = (RendererPlex){ source->w, source->h, source_buffer };
+      overlay_source = (RendererPlex){ source->w, source->h, source_buffer };
       operations_draw_inspected_block (&overlay_source, true,
                                        &state->inspected_block);
     }
 
-  video_height = inspect_this_pane
-                     ? MAX (1, destination->h * 3 / 4)
-                     : destination->h;
+  video_height
+      = inspect_this_pane ? MAX (1, destination->h * 3 / 4) : destination->h;
 
   scale_image_region (source_buffer, source->w, source->h, state->zoom_x,
                       state->zoom_y, state->zoom_w, state->zoom_h,
-                      destination->image_buffer, destination->w,
-                      video_height, pool);
+                      destination->image_buffer, destination->w, video_height,
+                      pool);
   draw_frame_info (destination, frame_info);
   operations_draw_block_inspection_panel (destination, inspect_this_pane);
 }
