@@ -1,10 +1,12 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
-- Test responsiveness on other display sizes
 - Check how reference frame for generated motion vectors affects the vector
+- Test responsiveness on other display sizes
+- Update research section of the readme
 
 ### Per-file basis
 - @IMPROVEMENT, inspector/ - Check if including c files directly in `operations.c` is a good idea
+- @FIX, .githooks/ - Formatting hook not working?
 
 ## Checklists
 ### Modified libraries
@@ -14,13 +16,7 @@
 	- [ ] Intra prediction
 	- [ ] ...
 - [ ] Build a sample program to check that, likely a test file
-- [ ] Generate the patches for the changes made and add them to a `lib/patches` dir in order to keep modifications explicit
 - [x] Change the decoder to use the modified versions of the libs
-
-### General
-- [x] Update this TODO list with a more concrete plan
-- [x] Add non-online sources (like books) to [sources](sources.md)
-- [x] Check if the macros for data types broke builds for other platforms. Also check if any doc file was changed.
 
 ### Research
 We'll add a lot more stuff here as the project advances
@@ -96,6 +92,9 @@ Should we test the rendering primitives?
 - [x] Input system (input struct)
 - [x] Add mouse to the input system
 
+### Testing
+- [ ] Create test fixtures
+
 ### Core
 - [x] Take the video to use as a parameter of the inspector binary
 - [x] Pause
@@ -120,6 +119,8 @@ Should we test the rendering primitives?
 - [x] Export data to file (plaintext)
 - [ ] Export and inspect at the same time
 - [x] Command pallet
+- [x] Inspect motion vector pannel initial data
+- [ ] Track inspected blocks + report on size change
 
 ### Extra
 - [ ] Data analysis

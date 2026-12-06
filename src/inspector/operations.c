@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,8 +62,8 @@ local void scale_image_region (u32 *src, s32 src_w, s32 src_h, s32 zx, s32 zy,
 local void operations_draw_inspected_block (RendererPlex *renderer,
                                             bool inspection_open,
                                             const AVMotionVector *block);
-local void operations_draw_block_inspection_panel (RendererPlex *renderer,
-                                                   bool inspection_open);
+local void operations_draw_block_inspection_panel (
+    RendererPlex *renderer, bool inspection_open, const AVMotionVector *block);
 
 local void
 add_array_size (u64 *total, u64 count, u64 element_size)
@@ -380,8 +381,8 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
   y = block->dst_y;
   right = x + block->w - 1;
   bottom = y + block->h - 1;
-  border_width
-      = MIN (inspector_ui_measure (renderer, 2), MIN (block->w, block->h));
+  border_width = MIN (MAX (inspector_ui_measure (renderer, 2), 3),
+                      MIN (block->w, block->h));
   color = INSPECTOR_COLOR_SELECTED_BLOCK;
 
   draw_rectangle (x, y, right, y + border_width - 1, color, renderer);
@@ -392,13 +393,31 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
 }
 
 local void
-operations_draw_block_inspection_panel (RendererPlex *renderer,
-                                        bool inspection_open)
+operations_draw_panel_text (RendererPlex *renderer, const char *text, s32 x,
+                            s32 y, s32 scale, s32 max_x)
 {
-  assert (renderer != NULL);
+  assert (renderer != NULL && text != NULL && scale > 0);
 
-  const char *text = "info for block";
-  s32 panel_top, scale, margin, line_width, i, x, y;
+  s32 i;
+
+  for (i = 0; text[i] != '\0' && x + RENDERER_FONT_5X7_WIDTH * scale <= max_x;
+       ++i)
+    {
+      draw_character (text[i], x, y, scale, INSPECTOR_COLOR_WHITE, renderer);
+      x += RENDERER_FONT_5X7_ADVANCE * scale;
+    }
+}
+
+local void
+operations_draw_block_inspection_panel (RendererPlex *renderer,
+                                        bool inspection_open,
+                                        const AVMotionVector *block)
+{
+  assert (renderer != NULL && block != NULL);
+
+  char text[3][80];
+  f64 magnitude;
+  s32 panel_top, scale, margin, line_width, row, x, y, max_x, dx, dy;
   u32 background, border;
 
   if (!inspection_open)
@@ -408,8 +427,19 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
   scale = inspector_ui_scale (renderer);
   margin = inspector_ui_measure (renderer, 8);
   line_width = inspector_ui_measure (renderer, 2);
+  max_x = renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale;
   background = INSPECTOR_COLOR_PANEL_BACKGROUND;
   border = INSPECTOR_COLOR_PANEL_BORDER;
+
+  dx = (s32)block->src_x - block->dst_x;
+  dy = (s32)block->src_y - block->dst_y;
+  magnitude = sqrt ((f64)dx * dx + (f64)dy * dy);
+  snprintf (text[0], sizeof (text[0]), "BLOCK %u X %u REF %+d",
+            (unsigned)block->w, (unsigned)block->h, block->source);
+  snprintf (text[1], sizeof (text[1]), "DST (%d %d) SRC (%d %d)", block->dst_x,
+            block->dst_y, block->src_x, block->src_y);
+  snprintf (text[2], sizeof (text[2]), "MV (%+d %+d) MAG %.2f", dx, dy,
+            magnitude);
 
   draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1, background,
                   renderer);
@@ -419,11 +449,9 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
 
   x = margin;
   y = panel_top + margin;
-  for (i = 0; text[i] != '\0'; ++i)
-    {
-      draw_character (text[i], x, y, scale, INSPECTOR_COLOR_WHITE, renderer);
-      x += RENDERER_FONT_5X7_ADVANCE * scale;
-    }
+  for (row = 0; row < (s32)(sizeof (text) / sizeof (text[0])); ++row)
+    operations_draw_panel_text (renderer, text[row], x, y + row * 9 * scale,
+                                scale, max_x);
 
   draw_character ('x', renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale,
                   panel_top + margin, scale, INSPECTOR_COLOR_WHITE, renderer);
@@ -464,8 +492,8 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                       state->zoom_h, renderer->image_buffer, renderer->w,
                       video_height, pool);
   draw_frame_info (renderer, frame_info);
-  operations_draw_block_inspection_panel (renderer,
-                                          state->block_inspection_open);
+  operations_draw_block_inspection_panel (
+      renderer, state->block_inspection_open, &state->inspected_block);
 }
 
 void
@@ -516,7 +544,8 @@ operations_render_frame (const RendererPlex *source,
                       destination->image_buffer, destination->w, video_height,
                       pool);
   draw_frame_info (destination, frame_info);
-  operations_draw_block_inspection_panel (destination, inspect_this_pane);
+  operations_draw_block_inspection_panel (destination, inspect_this_pane,
+                                          &state->inspected_block);
 }
 
 void
@@ -563,7 +592,8 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
     }
 
   if (!split_screen_is_enabled ())
-    operations_draw_block_inspection_panel (renderer, block_inspection_open);
+    operations_draw_block_inspection_panel (renderer, block_inspection_open,
+                                            &inspected_block);
 
   platform_present (p);
   needs_paused_redraw = false;
