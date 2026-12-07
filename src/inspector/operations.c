@@ -339,7 +339,7 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
   assert (frame_info != NULL);
 
   char text[128];
-  s32 i, x, scale;
+  s32 i, x, y, scale;
 
   if (frame_info->frame_number < 0)
     return;
@@ -357,10 +357,12 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
 
   scale = inspector_ui_scale (renderer);
   x = inspector_ui_measure (renderer, 4);
+  y = inspector_ui_measure (renderer, 4);
   for (i = 0; text[i] != '\0'; ++i)
     {
-      draw_character (text[i], x, inspector_ui_measure (renderer, 4), scale,
-                      INSPECTOR_COLOR_WHITE, renderer);
+      draw_character (text[i], x + scale, y + scale, scale, 0xFF000000u,
+                      renderer);
+      draw_character (text[i], x, y, scale, INSPECTOR_COLOR_WHITE, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 }

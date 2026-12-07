@@ -255,8 +255,7 @@ commands_process_frame_input (bool *keys, s64 frame_count)
 
               if (frame_number > (INT32_MAX - value) / 10)
                 {
-                  command_frame_input_error
-                      = FRAME_INPUT_ERROR_TOO_LARGE;
+                  command_frame_input_error = FRAME_INPUT_ERROR_TOO_LARGE;
                   break;
                 }
 
@@ -343,8 +342,7 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
   max_text_width *= RENDERER_FONT_5X7_ADVANCE * scale;
   panel_width = MIN (renderer->w, max_text_width + 2 * margin);
   panel_height = inspector_ui_measure (renderer, 16) + title_height
-                 + inspector_ui_measure (renderer, 8)
-                 + row_count * row_height
+                 + inspector_ui_measure (renderer, 8) + row_count * row_height
                  + inspector_ui_measure (renderer, 12);
   panel_height = MIN (renderer->h, panel_height);
   panel_left = (renderer->w - panel_width) / 2;
@@ -360,8 +358,9 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
     panel_top + panel_height - 1,
     command_frame_input_open ? row_top
                              : row_top + command_selected * row_height,
-    command_frame_input_open ? row_top + row_height - 1
-                             : row_top + (command_selected + 1) * row_height - 1,
+    command_frame_input_open
+        ? row_top + row_height - 1
+        : row_top + (command_selected + 1) * row_height - 1,
     INSPECTOR_COLOR_PANEL_BACKGROUND,
     INSPECTOR_COLOR_PALETTE_HIGHLIGHT,
     INSPECTOR_COLOR_PANEL_BORDER,
@@ -379,16 +378,15 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
       commands_draw_text (renderer, frame_text, panel_left + margin,
                           row_top + (row_height - font_height) / 2,
                           INSPECTOR_COLOR_WHITE, scale);
-      text_width = (s32)strlen (input_status) * RENDERER_FONT_5X7_ADVANCE
-                   * scale;
+      text_width
+          = (s32)strlen (input_status) * RENDERER_FONT_5X7_ADVANCE * scale;
       text_color = command_frame_input_error == FRAME_INPUT_ERROR_NONE
                        ? INSPECTOR_COLOR_MUTED_TEXT
                        : INSPECTOR_COLOR_ERROR;
-      commands_draw_text (renderer, input_status,
-                          panel_left + (panel_width - text_width) / 2,
-                          row_top + row_height
-                              + (row_height - font_height) / 2,
-                          text_color, scale);
+      commands_draw_text (
+          renderer, input_status, panel_left + (panel_width - text_width) / 2,
+          row_top + row_height + (row_height - font_height) / 2, text_color,
+          scale);
 
       return;
     }

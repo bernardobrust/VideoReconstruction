@@ -307,8 +307,14 @@ systems_thread (void *arg)
         }
       else if (stepping)
         {
-          has_frame = frame_queue_history_move (&playback->decoded_frames,
-                                                step_direction, &frame);
+          if (step_direction < 0 && playback->current_frame_number > 0)
+            has_frame = frame_queue_history_select (
+                            &playback->decoded_frames,
+                            playback->current_frame_number - 1, &frame)
+                        == 0;
+          else
+            has_frame = frame_queue_history_move (&playback->decoded_frames,
+                                                  step_direction, &frame);
           from_history = has_frame;
           if (!has_frame && step_direction < 0)
             {
@@ -592,8 +598,7 @@ inspector_playback_process_input (InspectorPlayback *playback,
   split_was_enabled = split_screen_is_enabled ();
   process_input (platform_state, playback);
   split_command_requested = commands_take_split_toggle_request ();
-  frame_jump_requested
-      = commands_take_frame_jump_request (&jump_frame_number);
+  frame_jump_requested = commands_take_frame_jump_request (&jump_frame_number);
 
   if (split_command_requested && !split_was_enabled
       && !playback->split_decoders_init_attempted)

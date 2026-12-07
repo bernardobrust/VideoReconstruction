@@ -1,5 +1,6 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
+- Optimize frame jumping
 - Test responsiveness on other display sizes
 - Update research section of the readme
 
@@ -118,7 +119,7 @@ Should we test the rendering primitives?
 - [x] Side-by-side frame comparison (basic)
 - [x] Frame adjustable comparassion
 - [ ] Side-by-side frame mapping (block prediction composition)
-- [ ] Block comparassion between frames
+- [ ] Block comparassion between frames (split mode)
 - [x] Config file with preferences (such as video cache size)
 - [x] Export data to file (plaintext)
 - [ ] Export and inspect at the same time
