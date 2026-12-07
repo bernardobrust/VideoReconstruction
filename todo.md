@@ -13,7 +13,10 @@
 	- [x] MVs
 	- [ ] Transforms
 	- [ ] Intra prediction
-	- [ ] ...
+	- [ ] Reference-frame identity and temporal offset for each MV, including both references for compound prediction
+	- [ ] Full block partition geometry/tree, including intra-coded blocks without MVs
+	- [ ] Per-block prediction mode and reference-list indices
+	- [ ] Frame-level global motion parameters for camera-motion analysis
 - [ ] Build a sample program to check that, likely a test file
 - [x] Change the decoder to use the modified versions of the libs
 
@@ -114,7 +117,8 @@ Should we test the rendering primitives?
 - [ ] Video timeline
 - [x] Side-by-side frame comparison (basic)
 - [x] Frame adjustable comparassion
-- [ ] Side-by-side frame comparison (mapping block translations/predictions)
+- [ ] Side-by-side frame mapping (block prediction composition)
+- [ ] Block comparassion between frames
 - [x] Config file with preferences (such as video cache size)
 - [x] Export data to file (plaintext)
 - [ ] Export and inspect at the same time
