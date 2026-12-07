@@ -1,6 +1,5 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
-- Check how reference frame for generated motion vectors affects the vector
 - Test responsiveness on other display sizes
 - Update research section of the readme
 
@@ -93,7 +92,8 @@ Should we test the rendering primitives?
 - [x] Add mouse to the input system
 
 ### Testing
-- [ ] Create test fixtures
+- [x] Create test fixtures
+- [ ] Use test videos for testing (may require the MV direction investigation first)
 
 ### Core
 - [x] Take the video to use as a parameter of the inspector binary
