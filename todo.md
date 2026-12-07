@@ -113,7 +113,7 @@ Should we test the rendering primitives?
 - [x] Modify vector color based on magnitude (better than scaling the arrow)
 - [ ] More compression data...
 - [x] Next and previous frame
-- [ ] Jump to specific frame/time
+- [x] Jump to specific frame/time
 - [ ] Video timeline
 - [x] Side-by-side frame comparison (basic)
 - [x] Frame adjustable comparassion
