@@ -63,7 +63,9 @@ decoder_thread (void *arg)
 {
   InspectorPlayback *playback;
   FrameQueueFrame frame = { 0 };
-  s64 next_frame_number, seek_frame_number, decoded_frame_number;
+  s64 next_frame_number, seek_frame_number, decoded_frame_number,
+      seek_decode_number;
+  bool seek_from_start;
   s32 result;
 
   playback = arg;
@@ -85,7 +87,8 @@ decoder_thread (void *arg)
 
       if (seek_frame_number >= 0)
         {
-          result = decode_seek_to_frame (playback->video, seek_frame_number);
+          result = decode_seek_to_frame (playback->video, seek_frame_number,
+                                         &seek_from_start);
           if (result < 0)
             {
               decoder_seek_finished (playback, false);
@@ -104,6 +107,7 @@ decoder_thread (void *arg)
             }
 
           // Cache every decoded frame before the target as backward history
+          seek_decode_number = 0;
           for (;;)
             {
               if (!frame_queue_acquire_write (&playback->decoded_frames,
@@ -134,9 +138,12 @@ decoder_thread (void *arg)
                   break;
                 }
 
-              decoded_frame_number = video_frame_number_from_timestamp (
-                  playback->video,
-                  playback->video->frame->best_effort_timestamp);
+              if (seek_from_start)
+                decoded_frame_number = seek_decode_number++;
+              else
+                decoded_frame_number = video_frame_number_from_timestamp (
+                    playback->video,
+                    playback->video->frame->best_effort_timestamp);
               if (decoded_frame_number < 0)
                 {
                   frame_queue_release (&playback->decoded_frames, frame);
@@ -563,8 +570,8 @@ inspector_playback_process_input (InspectorPlayback *playback,
   assert (playback != NULL && platform_state != NULL);
 
   bool split_was_enabled, split_enabled, split_command_requested,
-      restart_requested;
-  s64 selected_frame_number;
+      restart_requested, frame_jump_requested;
+  s64 selected_frame_number, jump_frame_number;
 
   if (input_is_key_pressed (S) && !split_screen_is_enabled ()
       && !commands_is_open () && !playback->split_decoders_init_attempted)
@@ -585,6 +592,8 @@ inspector_playback_process_input (InspectorPlayback *playback,
   split_was_enabled = split_screen_is_enabled ();
   process_input (platform_state, playback);
   split_command_requested = commands_take_split_toggle_request ();
+  frame_jump_requested
+      = commands_take_frame_jump_request (&jump_frame_number);
 
   if (split_command_requested && !split_was_enabled
       && !playback->split_decoders_init_attempted)
@@ -647,7 +656,21 @@ inspector_playback_process_input (InspectorPlayback *playback,
         {
           playback->seek_frame_request = 0;
           playback->seek_in_progress = true;
+          playback->seek_frame_ready = false;
           playback->frame_step_request = 0;
+          frame_queue_wake_producer (&playback->decoded_frames);
+        }
+    }
+  if (frame_jump_requested)
+    {
+      playback->frame_step_request = 0;
+      if (split_enabled)
+        split_screen_reset_frames (jump_frame_number);
+      else
+        {
+          playback->seek_frame_request = jump_frame_number;
+          playback->seek_in_progress = true;
+          playback->seek_frame_ready = false;
           frame_queue_wake_producer (&playback->decoded_frames);
         }
     }

@@ -175,13 +175,47 @@ win32_window_proc (HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param)
             ev = is_press ? KeyEscPress : KeyEscRelease;
             break;
           case '1':
+          case VK_NUMPAD1:
             ev = is_press ? KeyOnePress : KeyOneRelease;
             break;
           case '2':
+          case VK_NUMPAD2:
             ev = is_press ? KeyTwoPress : KeyTwoRelease;
             break;
           case '3':
+          case VK_NUMPAD3:
             ev = is_press ? KeyThreePress : KeyThreeRelease;
+            break;
+          case '0':
+          case VK_NUMPAD0:
+            ev = is_press ? KeyZeroPress : KeyZeroRelease;
+            break;
+          case '4':
+          case VK_NUMPAD4:
+            ev = is_press ? KeyFourPress : KeyFourRelease;
+            break;
+          case '5':
+          case VK_NUMPAD5:
+            ev = is_press ? KeyFivePress : KeyFiveRelease;
+            break;
+          case '6':
+          case VK_NUMPAD6:
+            ev = is_press ? KeySixPress : KeySixRelease;
+            break;
+          case '7':
+          case VK_NUMPAD7:
+            ev = is_press ? KeySevenPress : KeySevenRelease;
+            break;
+          case '8':
+          case VK_NUMPAD8:
+            ev = is_press ? KeyEightPress : KeyEightRelease;
+            break;
+          case '9':
+          case VK_NUMPAD9:
+            ev = is_press ? KeyNinePress : KeyNineRelease;
+            break;
+          case VK_BACK:
+            ev = is_press ? KeyBackspacePress : KeyBackspaceRelease;
             break;
           case 'P':
             ev = is_press ? KeyPPress : KeyPRelease;
@@ -350,6 +384,14 @@ win32_window_proc (HWND hwnd, UINT msg, WPARAM w_param, LPARAM l_param)
         platform_event_push (KeyOneRelease, 0, 0);
         platform_event_push (KeyTwoRelease, 0, 0);
         platform_event_push (KeyThreeRelease, 0, 0);
+        platform_event_push (KeyZeroRelease, 0, 0);
+        platform_event_push (KeyFourRelease, 0, 0);
+        platform_event_push (KeyFiveRelease, 0, 0);
+        platform_event_push (KeySixRelease, 0, 0);
+        platform_event_push (KeySevenRelease, 0, 0);
+        platform_event_push (KeyEightRelease, 0, 0);
+        platform_event_push (KeyNineRelease, 0, 0);
+        platform_event_push (KeyBackspaceRelease, 0, 0);
         platform_event_push (KeyPRelease, 0, 0);
         platform_event_push (KeyLeftRelease, 0, 0);
         platform_event_push (KeyRightRelease, 0, 0);

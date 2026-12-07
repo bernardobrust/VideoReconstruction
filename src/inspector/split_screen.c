@@ -61,7 +61,7 @@ split_decoder_worker (void *arg)
   s64 target_frame, decoded_frame;
   u64 generation;
   s32 pane, result;
-  bool seek, frame_acquired, restarted_from_start;
+  bool seek, frame_acquired, restarted_from_start, seek_from_start;
 
   decoder = arg;
   playback = decoder->playback;
@@ -107,7 +107,10 @@ split_decoder_worker (void *arg)
           if (result == 0 && seek)
             {
               decoder->next_frame_number = -1;
-              result = decode_seek_to_frame (decoder->video, target_frame);
+              result = decode_seek_to_frame (decoder->video, target_frame,
+                                             &seek_from_start);
+              if (result == 0 && seek_from_start)
+                decoder->next_frame_number = 0;
             }
 
           while (result == 0)
@@ -138,7 +141,8 @@ split_decoder_worker (void *arg)
                       // A seek can land on a frame whose timestamp is not in
                       // the shared table yet. Restart from frame zero so the
                       // fallback counter has a known origin
-                      result = decode_seek_to_frame (decoder->video, 0);
+                      result = decode_seek_to_frame (decoder->video, 0,
+                                                     &seek_from_start);
                       if (result != 0)
                         break;
 

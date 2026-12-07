@@ -51,6 +51,54 @@ platform_dispatch_events (void)
         case KeyThreeRelease:
           input_set_key_released (THREE);
           break;
+        case KeyZeroPress:
+          input_set_key_pressed (DIGIT_0);
+          break;
+        case KeyZeroRelease:
+          input_set_key_released (DIGIT_0);
+          break;
+        case KeyFourPress:
+          input_set_key_pressed (DIGIT_4);
+          break;
+        case KeyFourRelease:
+          input_set_key_released (DIGIT_4);
+          break;
+        case KeyFivePress:
+          input_set_key_pressed (DIGIT_5);
+          break;
+        case KeyFiveRelease:
+          input_set_key_released (DIGIT_5);
+          break;
+        case KeySixPress:
+          input_set_key_pressed (DIGIT_6);
+          break;
+        case KeySixRelease:
+          input_set_key_released (DIGIT_6);
+          break;
+        case KeySevenPress:
+          input_set_key_pressed (DIGIT_7);
+          break;
+        case KeySevenRelease:
+          input_set_key_released (DIGIT_7);
+          break;
+        case KeyEightPress:
+          input_set_key_pressed (DIGIT_8);
+          break;
+        case KeyEightRelease:
+          input_set_key_released (DIGIT_8);
+          break;
+        case KeyNinePress:
+          input_set_key_pressed (DIGIT_9);
+          break;
+        case KeyNineRelease:
+          input_set_key_released (DIGIT_9);
+          break;
+        case KeyBackspacePress:
+          input_set_key_pressed (BACKSPACE);
+          break;
+        case KeyBackspaceRelease:
+          input_set_key_released (BACKSPACE);
+          break;
         case KeyPPress:
           input_set_key_pressed (P);
           break;

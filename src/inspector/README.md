@@ -5,7 +5,6 @@ The inspector opens a video and displays codec data alongside its frames. It can
 Planned analysis includes motion-vector use in computer vision, luma-based depth cues, feature detection, and comparisons between video and multi-view geometry. Background and references are collected in [`sources.md`](../../sources.md)
 
 ## Build and run
-
 Build instructions are in the [project README](../README.md). Run the generated inspector executable with `-inspect` and a video path:
 ```bash
 build/inspector_<mode>_<platform> -inspect path/to/video.mp4
@@ -13,7 +12,6 @@ build/inspector_<mode>_<platform> -inspect path/to/video.mp4
 The inspector reads `inspector.conf` from the current working directory. Its settings and defaults are documented in [`config_file.md`](../docs/config_file.md)
 
 ## Controls
-
 - **Space:** Start or pause playback
 - **Left / Right:** Pause and step backward or forward one frame
 - **Down / Up:** Decrease or increase playback speed
@@ -29,11 +27,7 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **Left click on a motion-vector block:** Pause and open block inspection; click another visible block to switch selection, or click the pane's `x` to close it
 - **Ctrl + P:** Open the command palette and pause playback
 
-While block inspection is open, zoom and pan gestures continue to work in the
-video area. In split screen, block inspection follows the pane under the mouse.
-
-In the command palette, use the arrow keys to select a command, **Enter** to
-run it, and **Esc** or **Ctrl + P** to close the palette
+In the command palette, use the arrow keys to select a command, **Enter** to run it, and **Esc** or **Ctrl + P** to close the palette. **Jump to Frame** accepts a zero-based frame number from the number row or numeric keypad, **Enter** to jump, or **Esc** to cancel.
 
 | Command | Shortcut |
 | --- | --- |

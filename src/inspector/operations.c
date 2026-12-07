@@ -197,7 +197,7 @@ process_input (PlatformState *p, InspectorPlayback *playback)
 
   assert (playback != NULL);
 
-  if (commands_process_input (p))
+  if (commands_process_input (p, playback->video->stream->nb_frames))
     return;
 
   split_input_changed = split_screen_process_input (

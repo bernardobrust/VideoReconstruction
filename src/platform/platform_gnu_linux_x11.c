@@ -31,6 +31,24 @@ enum X11KeyValues
   ONE = 2 + 8,
   TWO = 3 + 8,
   THREE = 4 + 8,
+  ZERO = 11 + 8,
+  FOUR = 5 + 8,
+  FIVE = 6 + 8,
+  SIX = 7 + 8,
+  SEVEN = 8 + 8,
+  EIGHT = 9 + 8,
+  NINE = 10 + 8,
+  KP_ZERO = 82 + 8,
+  KP_ONE = 79 + 8,
+  KP_TWO = 80 + 8,
+  KP_THREE = 81 + 8,
+  KP_FOUR = 75 + 8,
+  KP_FIVE = 76 + 8,
+  KP_SIX = 77 + 8,
+  KP_SEVEN = 71 + 8,
+  KP_EIGHT = 72 + 8,
+  KP_NINE = 73 + 8,
+  KEY_BACKSPACE = 14 + 8,
   P = 25 + 8,
   KEY_ENTER = 28 + 8,
   KEY_LEFT = 105 + 8,
@@ -506,13 +524,47 @@ dispatch_event (PlatformState *platform_state, const u8 event[32])
           ev = is_press ? KeyEscPress : KeyEscRelease;
           break;
         case ONE:
+        case KP_ONE:
           ev = is_press ? KeyOnePress : KeyOneRelease;
           break;
         case TWO:
+        case KP_TWO:
           ev = is_press ? KeyTwoPress : KeyTwoRelease;
           break;
         case THREE:
+        case KP_THREE:
           ev = is_press ? KeyThreePress : KeyThreeRelease;
+          break;
+        case ZERO:
+        case KP_ZERO:
+          ev = is_press ? KeyZeroPress : KeyZeroRelease;
+          break;
+        case FOUR:
+        case KP_FOUR:
+          ev = is_press ? KeyFourPress : KeyFourRelease;
+          break;
+        case FIVE:
+        case KP_FIVE:
+          ev = is_press ? KeyFivePress : KeyFiveRelease;
+          break;
+        case SIX:
+        case KP_SIX:
+          ev = is_press ? KeySixPress : KeySixRelease;
+          break;
+        case SEVEN:
+        case KP_SEVEN:
+          ev = is_press ? KeySevenPress : KeySevenRelease;
+          break;
+        case EIGHT:
+        case KP_EIGHT:
+          ev = is_press ? KeyEightPress : KeyEightRelease;
+          break;
+        case NINE:
+        case KP_NINE:
+          ev = is_press ? KeyNinePress : KeyNineRelease;
+          break;
+        case KEY_BACKSPACE:
+          ev = is_press ? KeyBackspacePress : KeyBackspaceRelease;
           break;
         case P:
           ev = is_press ? KeyPPress : KeyPRelease;

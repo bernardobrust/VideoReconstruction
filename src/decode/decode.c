@@ -279,9 +279,10 @@ decode_next_frame (VideoPlex *video_plex, RendererPlex *renderer)
 }
 
 s32
-decode_seek_to_frame (VideoPlex *video_plex, s64 frame_number)
+decode_seek_to_frame (VideoPlex *video_plex, s64 frame_number,
+                      bool *from_start)
 {
-  assert (video_plex != NULL && frame_number >= 0);
+  assert (video_plex != NULL && frame_number >= 0 && from_start != NULL);
 
   s32 result;
   s64 timestamp;
@@ -289,12 +290,20 @@ decode_seek_to_frame (VideoPlex *video_plex, s64 frame_number)
   // Seek by the recorded presentation timestamp when it is available
   timestamp = video_frame_timestamp (video_plex, frame_number);
   if (timestamp == AV_NOPTS_VALUE)
-    result = av_seek_frame (video_plex->fmt, video_plex->video_stream,
-                            frame_number,
-                            AVSEEK_FLAG_FRAME | AVSEEK_FLAG_BACKWARD);
+    {
+      timestamp = video_plex->stream->start_time;
+      if (timestamp == AV_NOPTS_VALUE)
+        timestamp = 0;
+      result = av_seek_frame (video_plex->fmt, video_plex->video_stream,
+                              timestamp, AVSEEK_FLAG_BACKWARD);
+      *from_start = true;
+    }
   else
-    result = av_seek_frame (video_plex->fmt, video_plex->video_stream,
-                            timestamp, AVSEEK_FLAG_BACKWARD);
+    {
+      result = av_seek_frame (video_plex->fmt, video_plex->video_stream,
+                              timestamp, AVSEEK_FLAG_BACKWARD);
+      *from_start = false;
+    }
   if (result < 0)
     {
       fprintf (stderr, "Could not seek to frame %lld.\n",

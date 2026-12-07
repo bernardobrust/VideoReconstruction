@@ -30,6 +30,24 @@ enum WaylandKeyValues
   ONE = 2,
   TWO = 3,
   THREE = 4,
+  ZERO = 11,
+  FOUR = 5,
+  FIVE = 6,
+  SIX = 7,
+  SEVEN = 8,
+  EIGHT = 9,
+  NINE = 10,
+  KP_ZERO = 82,
+  KP_ONE = 79,
+  KP_TWO = 80,
+  KP_THREE = 81,
+  KP_FOUR = 75,
+  KP_FIVE = 76,
+  KP_SIX = 77,
+  KP_SEVEN = 71,
+  KP_EIGHT = 72,
+  KP_NINE = 73,
+  KEY_BACKSPACE = 14,
   P = 25,
 };
 
@@ -796,13 +814,47 @@ handle_message (s32 fd, PlatformState *platform_state, byte **msg,
               ev = is_press ? KeyEscPress : KeyEscRelease;
               break;
             case ONE:
+            case KP_ONE:
               ev = is_press ? KeyOnePress : KeyOneRelease;
               break;
             case TWO:
+            case KP_TWO:
               ev = is_press ? KeyTwoPress : KeyTwoRelease;
               break;
             case THREE:
+            case KP_THREE:
               ev = is_press ? KeyThreePress : KeyThreeRelease;
+              break;
+            case ZERO:
+            case KP_ZERO:
+              ev = is_press ? KeyZeroPress : KeyZeroRelease;
+              break;
+            case FOUR:
+            case KP_FOUR:
+              ev = is_press ? KeyFourPress : KeyFourRelease;
+              break;
+            case FIVE:
+            case KP_FIVE:
+              ev = is_press ? KeyFivePress : KeyFiveRelease;
+              break;
+            case SIX:
+            case KP_SIX:
+              ev = is_press ? KeySixPress : KeySixRelease;
+              break;
+            case SEVEN:
+            case KP_SEVEN:
+              ev = is_press ? KeySevenPress : KeySevenRelease;
+              break;
+            case EIGHT:
+            case KP_EIGHT:
+              ev = is_press ? KeyEightPress : KeyEightRelease;
+              break;
+            case NINE:
+            case KP_NINE:
+              ev = is_press ? KeyNinePress : KeyNineRelease;
+              break;
+            case KEY_BACKSPACE:
+              ev = is_press ? KeyBackspacePress : KeyBackspaceRelease;
               break;
             case P:
               ev = is_press ? KeyPPress : KeyPRelease;

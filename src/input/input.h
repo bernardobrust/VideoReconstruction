@@ -26,7 +26,18 @@ typedef enum
   M = 14,
   A = 15,
   ENTER = 16,
-  KEY_VALUE_COUNT = 17,
+  DIGIT_0 = 17,
+  DIGIT_1 = ONE,
+  DIGIT_2 = TWO,
+  DIGIT_3 = THREE,
+  DIGIT_4 = 18,
+  DIGIT_5 = 19,
+  DIGIT_6 = 20,
+  DIGIT_7 = 21,
+  DIGIT_8 = 22,
+  DIGIT_9 = 23,
+  BACKSPACE = 24,
+  KEY_VALUE_COUNT = 25,
 } KeyValue;
 
 typedef enum
