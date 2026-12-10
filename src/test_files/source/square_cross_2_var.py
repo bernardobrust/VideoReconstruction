@@ -3,7 +3,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, FFMpegWriter
-from IPython.display import Video, display
 
 # ============================================================
 # Animation settings
@@ -41,6 +40,7 @@ def create_writer():
         codec="libaom-av1",
         bitrate=-1,
         extra_args=[
+            "-cpu-used", "8",
             "-crf", "30",
             "-b:v", "0",
             "-pix_fmt", "yuv420p",
@@ -172,5 +172,3 @@ create_animation(
 # Display the videos
 # ============================================================
 
-display(Video("crossing_different_squares.mkv", embed=True))
-display(Video("crossing_identical_squares.mkv", embed=True))

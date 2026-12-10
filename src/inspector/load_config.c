@@ -95,7 +95,7 @@ token_equals (const char *token, u64 token_length, const char *expected)
 local void
 warn_config_line (u64 line_number, const char *message)
 {
-  fprintf (stderr, "Ignoring inspector.conf line %llu: %s\n", (u64)line_number,
+  fprintf (stderr, "Ignoring inspector.conf line" U64_FORMAT ": %s\n", (u64)line_number,
            message);
 }
 

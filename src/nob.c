@@ -17,7 +17,7 @@ global const byte *const test_data_scripts[] = {
   "banana_simple.py",
   "bouncing_square.py",
   "circle_blurry_translation.py",
-  "different_speeds",
+  "different_speeds.py",
   "elipsis_spinning.py",
   "identical_motion.py",
   "occluder.py",
@@ -91,6 +91,27 @@ generate_test_data (void)
       || !nob_mkdir_if_not_exists (TEST_VIDEO_DIR))
     return false;
 
+  // The fixture scripts use NumPy and Matplotlib. Check these once up front
+  // so a missing Python package produces one actionable error instead of a
+  // cascade of failed scripts and missing-output warnings.
+  {
+    Nob_Cmd cmd = { 0 };
+#ifdef _WIN32
+    nob_cmd_append (&cmd, "python", "-c", "import numpy, matplotlib");
+#else
+    nob_cmd_append (&cmd, "python3", "-c", "import numpy, matplotlib");
+#endif
+    if (!nob_cmd_run (&cmd))
+      {
+        nob_log (NOB_ERROR,
+                 "Fixture dependencies are missing. Install them with: "
+                 "python3 -m pip install -r test_files/requirements.txt");
+        nob_cmd_free (cmd);
+        return false;
+      }
+    nob_cmd_free (cmd);
+  }
+
   success = true;
   for (i = 0; i < script_count; ++i)
     {
@@ -107,7 +128,8 @@ generate_test_data (void)
         {
           nob_log (NOB_WARNING, "Failed to run test data script %s",
                    test_data_scripts[i]);
-          success = false;
+          nob_cmd_free (cmd);
+          return false;
         }
       nob_cmd_free (cmd);
     }
@@ -115,9 +137,6 @@ generate_test_data (void)
   for (i = 0; i < video_count; ++i)
     if (!move_test_video (test_video_names[i]))
       success = false;
-
-  if (!move_test_video ("square_to_triangle.mp4"))
-    success = false;
 
   return success;
 }

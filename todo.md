@@ -1,7 +1,7 @@
 ## Notes
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
 - Optimize frame jumping
-- Test responsiveness on other display sizes
+- Improve responsiveness on other display sizes
 - Update research section of the readme
 
 ### Per-file basis

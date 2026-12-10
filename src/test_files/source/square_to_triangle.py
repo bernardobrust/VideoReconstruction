@@ -3,7 +3,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, FFMpegWriter
-from IPython.display import Video, display
 
 # -----------------------------
 # Animation settings
@@ -123,6 +122,7 @@ writer = FFMpegWriter(
     codec="libaom-av1",
     bitrate=-1,
     extra_args=[
+        "-cpu-used", "8",
         "-crf", "30",
         "-b:v", "0",
         "-pix_fmt", "yuv420p",
@@ -141,4 +141,3 @@ animation.save(
 plt.close(fig)
 
 # Display the finished video in Colab.
-display(Video(OUTPUT_FILE, embed=True))

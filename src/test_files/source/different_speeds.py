@@ -3,7 +3,6 @@
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from matplotlib.animation import FuncAnimation, FFMpegWriter
-from IPython.display import Video, display
 
 # Video settings
 W, H = 1280, 720
@@ -55,6 +54,7 @@ writer = FFMpegWriter(
     codec="libaom-av1",
     bitrate=0,
     extra_args=[
+        "-cpu-used", "8",
         "-crf", "30",
         "-pix_fmt", "yuv420p",
         "-an",
@@ -73,4 +73,3 @@ ani.save(OUTPUT, writer=writer)
 plt.close(fig)
 
 print(f"Saved: {OUTPUT}")
-display(Video(OUTPUT, embed=True))
