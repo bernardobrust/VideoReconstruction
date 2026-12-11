@@ -2,7 +2,6 @@
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
 - Optimize frame jumping
 - Improve responsiveness on other display sizes
-- Update research section of the readme
 
 ### Per-file basis
 - @IMPROVEMENT, inspector/ - Check if including c files directly in `operations.c` is a good idea
@@ -28,6 +27,7 @@ We'll add a lot more stuff here as the project advances
 - [x] Update/Improve the paper
 - [ ] Define a file format for the data (draft at `docs/export_format.md`)
 - [ ] Add the paper (after it gets approved)
+- [ ] Start writing in `research/` what comes up as interesting, methodology, etc.
 
 ### Build System
 - [x] Setup the build system (nob + flag)
@@ -57,8 +57,7 @@ We won't need audio for this project
 - [x] Get screen resolution function
 - [x] Full screen support
 - [x] OS independent threading
-- [ ] Modded assert system (?)
-- [ ] Mac platform layer? (Sounds like a pain for little gain)
+- [ ] Mac platform layer
 - [ ] Add support to more bit depths
 
 ### Math Library
@@ -97,7 +96,7 @@ Should we test the rendering primitives?
 
 ### Testing
 - [x] Create test fixtures
-- [ ] Use test videos for testing (may require the MV direction investigation first)
+- [ ] Use test videos for testing (check if exported data matches expected)
 
 ### Core
 - [x] Take the video to use as a parameter of the inspector binary
@@ -128,4 +127,4 @@ Should we test the rendering primitives?
 - [ ] Track inspected blocks + report on size change
 
 ### Extra
-- [ ] Data analysis
+- [ ] Data analysis pipeline
