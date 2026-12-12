@@ -21,9 +21,11 @@
 #include "platform.h"
 
 // This definition is required for the Windows API call below
+#ifdef _MSC_VER
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "winmm.lib")
+#endif
 
 typedef struct
 {

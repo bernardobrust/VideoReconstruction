@@ -1,6 +1,7 @@
 #include "load_config.h"
 
 #include <assert.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -11,12 +12,7 @@ enum
   CONFIG_MEGABYTE = MEGABYTE (1)
 };
 
-// MSVC is weird about long types
-#ifdef _MSC_VER
-#define U64_FORMAT "%llu"
-#else
-#define U64_FORMAT "%lu"
-#endif
+#define U64_FORMAT "%" PRIu64
 
 const bool DEFAULT_FULLSCREEN = true;
 const u64 DEFAULT_FRAME_CACHE_BYTES = 256ULL * CONFIG_MEGABYTE;

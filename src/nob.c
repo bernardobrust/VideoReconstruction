@@ -177,6 +177,12 @@ is_windows_platform (const byte *platform)
 }
 
 local bool
+is_msys_shell (void)
+{
+  return getenv ("MSYSTEM") != NULL;
+}
+
+local bool
 compiler_supports_sse2 (void)
 {
 #if defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)               \
@@ -188,18 +194,18 @@ compiler_supports_sse2 (void)
 }
 
 local const byte *
-renderer_avx2_object_path (const byte *platform)
+renderer_avx2_object_path (bool use_msvc)
 {
-  return is_windows_platform (platform) ? BUILD_DIR "renderer_simd_avx2.obj"
-                                        : BUILD_DIR "renderer_simd_avx2.o";
+  return use_msvc ? BUILD_DIR "renderer_simd_avx2.obj"
+                  : BUILD_DIR "renderer_simd_avx2.o";
 }
 
 local bool
-compile_renderer_avx2 (const byte *platform, const byte *mode)
+compile_renderer_avx2 (bool use_msvc, const byte *mode)
 {
   Nob_Cmd cmd = { 0 };
 
-  if (is_windows_platform (platform))
+  if (use_msvc)
     {
       nob_cmd_append (&cmd, "cl", "/nologo", "/std:c11", "/c", "/arch:AVX2",
                       "/Iplatform", "/Ids", "/Irenderer");
@@ -223,7 +229,7 @@ compile_renderer_avx2 (const byte *platform, const byte *mode)
       else
         nob_cmd_append (&cmd, "-Ofast", "-DNDEBUG");
 
-      nob_cmd_append (&cmd, "-o", renderer_avx2_object_path (platform),
+      nob_cmd_append (&cmd, "-o", renderer_avx2_object_path (use_msvc),
                       "renderer/renderer_simd_avx2.c");
     }
 
@@ -479,9 +485,10 @@ main (s32 argc, byte **argv)
   nob_log (INFO, "Build mode: %s", *mode);
 
   Nob_Cmd compile_cmd = { 0 };
+  bool use_msvc = is_windows_platform (*platform) && !is_msys_shell ();
 
   // Compiler selection
-  if (is_windows_platform (*platform))
+  if (use_msvc)
     nob_cmd_append (&compile_cmd, "cl");
   else
     nob_cmd_append (&compile_cmd, "gcc");
@@ -500,7 +507,7 @@ main (s32 argc, byte **argv)
     strcat (bin_name, ".exe");
 
   // Compiler options
-  if (is_windows_platform (*platform))
+  if (use_msvc)
     {
       nob_cmd_append (&compile_cmd, "/nologo", "/std:c11", "/MP",
                       "/Fo:" BUILD_DIR);
@@ -522,8 +529,14 @@ main (s32 argc, byte **argv)
       nob_cmd_append (&compile_cmd, "--std=c11");
 
       if (str_eq (*mode, "debug"))
-        nob_cmd_append (&compile_cmd, "-Wall", "-Wextra", "-Werror",
-                        "-Wpedantic", "-ggdb", "-Og");
+        {
+          if (is_windows_platform (*platform))
+            nob_cmd_append (&compile_cmd, "-Wall", "-Wextra", "-Werror",
+                            "-ggdb", "-Og");
+          else
+            nob_cmd_append (&compile_cmd, "-Wall", "-Wextra", "-Werror",
+                            "-Wpedantic", "-ggdb", "-Og");
+        }
       else
         nob_cmd_append (&compile_cmd, "-Ofast", "-march=native", "-flto",
                         "-DNDEBUG");
@@ -602,10 +615,14 @@ main (s32 argc, byte **argv)
   nob_cmd_append (&compile_cmd, "export/export.c");
 
   // Includes
-  if (is_windows_platform (*platform))
+  if (use_msvc)
     nob_cmd_append (&compile_cmd, "/Ilib", "/Ids", "/Iplatform", "/Imath",
                     "/Irenderer", "/Iinput", "/Idecode", "/Iinspector",
                     "/Iexport");
+  else if (is_windows_platform (*platform))
+    nob_cmd_append (&compile_cmd, "-Ilib", "-Ids", "-Iplatform", "-Imath",
+                    "-Irenderer", "-Iinput", "-Idecode", "-Iinspector",
+                    "-Iexport");
   else
     nob_cmd_append (&compile_cmd, "-Ilib", "-Ids", "-Iplatform", "-Imath",
                     "-Irenderer", "-Iinput", "-Idecode", "-Iinspector",
@@ -638,13 +655,26 @@ main (s32 argc, byte **argv)
             }
         }
 
-      nob_cmd_append (&compile_cmd, "/Ilib/windows/include");
-      nob_cmd_append (&compile_cmd, "/link", "/LIBPATH:lib/windows/lib",
-                      "avformat.lib", "avcodec.lib", "swscale.lib",
-                      "avutil.lib", "libdav1d.a", "bcrypt.lib", "shell32.lib");
+      if (use_msvc)
+        {
+          nob_cmd_append (&compile_cmd, "/Ilib/windows/include", "/link",
+                          "/LIBPATH:lib/windows/lib", "avformat.lib",
+                          "avcodec.lib", "swscale.lib", "avutil.lib",
+                          "libdav1d.a", "bcrypt.lib", "shell32.lib");
 
-      if (str_eq (*mode, "release"))
-        nob_cmd_append (&compile_cmd, "/LTCG");
+          if (str_eq (*mode, "release"))
+            nob_cmd_append (&compile_cmd, "/LTCG");
+        }
+      else
+        {
+          nob_cmd_append (&compile_cmd, "-Ilib/windows/include",
+                          "lib/windows/lib/avformat.lib",
+                          "lib/windows/lib/avcodec.lib",
+                          "lib/windows/lib/swscale.lib",
+                          "lib/windows/lib/avutil.lib",
+                          "lib/windows/lib/libdav1d.a", "-lbcrypt",
+                          "-lshell32", "-luser32", "-lgdi32", "-lwinmm");
+        }
     }
   else
     {
@@ -680,10 +710,10 @@ main (s32 argc, byte **argv)
 
   if (compiler_supports_sse2 ())
     {
-      if (!compile_renderer_avx2 (*platform, *mode))
+      if (!compile_renderer_avx2 (use_msvc, *mode))
         return EXIT_FAILURE;
 
-      nob_cmd_append (&compile_cmd, renderer_avx2_object_path (*platform));
+      nob_cmd_append (&compile_cmd, renderer_avx2_object_path (use_msvc));
     }
 
   if (!nob_cmd_run (&compile_cmd))
