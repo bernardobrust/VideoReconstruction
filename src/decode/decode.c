@@ -92,6 +92,8 @@ init_video (Arena *arena, byte *video_file, s32 decoder_threads)
   // least one because zero selects automatic core detection
   video_plex->codec->thread_count = decoder_threads;
 
+  video_plex->codec->export_side_data |= AV_CODEC_EXPORT_DATA_AV1_COMPRESSION;
+
   // Important: we need to set the export_mvs flag to get motion vectors
   av_opt_set_int (video_plex->codec, "flags2", AV_CODEC_FLAG2_EXPORT_MVS, 0);
   if (avcodec_open2 (video_plex->codec, video_plex->decoder, NULL) < 0)

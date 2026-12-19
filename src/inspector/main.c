@@ -64,8 +64,7 @@ main (s32 argc, byte **argv)
           return EXIT_FAILURE;
         }
 
-      return export_data_to (export->items[0], export->items[1],
-                             config.exporter_output_buffer_bytes)
+      return export_compression_data_to (export->items[0], export->items[1])
                  ? EXIT_SUCCESS
                  : EXIT_FAILURE;
     }

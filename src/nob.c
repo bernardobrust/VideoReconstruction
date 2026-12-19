@@ -265,7 +265,9 @@ windows_mod_libs_exist (void)
          && nob_file_exists (LIBS_DIR "windows/lib/avutil.lib")
          && nob_file_exists (LIBS_DIR "windows/lib/swscale.lib")
          && nob_file_exists (LIBS_DIR "windows/lib/libdav1d.a")
-         && nob_file_exists (LIBS_DIR "windows/include/libavcodec/avcodec.h");
+         && nob_file_exists (LIBS_DIR "windows/include/libavcodec/avcodec.h")
+         && nob_file_exists (LIBS_DIR
+                             "windows/include/dav1d/compression_data.h");
 }
 
 local bool
@@ -294,7 +296,10 @@ pull_windows_mod_libs (void)
 
   nob_log (NOB_INFO, "Extracting modified libraries to lib/");
   cmd = (Nob_Cmd){ 0 };
-  nob_cmd_append (&cmd, "tar", "-xf", zip_path, "-C", "lib");
+  nob_cmd_append (
+      &cmd, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+      "Expand-Archive -LiteralPath 'build/windows_mod_libs.zip' "
+      "-DestinationPath 'lib' -Force");
   if (!nob_cmd_run (&cmd))
     {
       nob_log (NOB_ERROR, "Failed to extract %s into lib/", zip_path);
@@ -327,7 +332,9 @@ linux_mod_libs_exist (void)
          && nob_file_exists (LIBS_DIR "gnu_linux/include/libavcodec/avcodec.h")
          && nob_file_exists (LIBS_DIR
                              "gnu_linux/include/libavutil/motion_vector.h")
-         && nob_file_exists (LIBS_DIR "gnu_linux/include/dav1d/dav1d.h");
+         && nob_file_exists (LIBS_DIR "gnu_linux/include/dav1d/dav1d.h")
+         && nob_file_exists (LIBS_DIR
+                             "gnu_linux/include/dav1d/compression_data.h");
 }
 
 local bool
@@ -519,7 +526,7 @@ main (s32 argc, byte **argv)
         nob_cmd_append (&compile_cmd, "/O2", "/GL", "/DNDEBUG");
 
       // MSVC output executable
-      byte output_option[64] = { 0 };
+      byte output_option[sizeof (bin_name) + 5] = { 0 };
       snprintf (output_option, sizeof (output_option), "/Fe:%s", bin_name);
 
       nob_cmd_append (&compile_cmd, output_option);
@@ -527,6 +534,9 @@ main (s32 argc, byte **argv)
   else
     {
       nob_cmd_append (&compile_cmd, "--std=c11");
+
+      if (is_windows_platform (*platform))
+        nob_cmd_append (&compile_cmd, "-static");
 
       if (str_eq (*mode, "debug"))
         {
@@ -608,11 +618,14 @@ main (s32 argc, byte **argv)
                   "renderer/motion_vectors.c");
 
   // Decoder
-  nob_cmd_append (&compile_cmd, "decode/decode.c");
+  if (!str_eq (*target, "tests"))
+    nob_cmd_append (&compile_cmd, "decode/decode.c");
   nob_cmd_append (&compile_cmd, "decode/frame_queue.c");
 
   // Exporter
-  nob_cmd_append (&compile_cmd, "export/export.c");
+  if (!str_eq (*target, "tests"))
+    nob_cmd_append (&compile_cmd, "export/export.c",
+                    "export/compression_export.c");
 
   // Includes
   if (use_msvc)
@@ -628,8 +641,8 @@ main (s32 argc, byte **argv)
                     "-Irenderer", "-Iinput", "-Idecode", "-Iinspector",
                     "-Iexport", "-Ilib/gnu_linux/include");
 
-  // Libraries
-  if (is_windows_platform (*platform))
+  // Unit tests skip the codec libraries but still need platform libraries.
+  if (!str_eq (*target, "tests") && is_windows_platform (*platform))
     {
       // Modified library pulling
       if (!windows_mod_libs_exist ())
@@ -673,10 +686,11 @@ main (s32 argc, byte **argv)
                           "lib/windows/lib/swscale.lib",
                           "lib/windows/lib/avutil.lib",
                           "lib/windows/lib/libdav1d.a", "-lbcrypt",
-                          "-lshell32", "-luser32", "-lgdi32", "-lwinmm");
+                          "-lshell32", "-luser32", "-lgdi32", "-lwinmm",
+                          "-lole32", "-latomic", "-lm");
         }
     }
-  else
+  else if (!str_eq (*target, "tests"))
     {
       if (!linux_mod_libs_exist ())
         {
@@ -707,6 +721,17 @@ main (s32 argc, byte **argv)
                       "-lavcodec", "-ldav1d", "-ldl", "-lswscale", "-lavutil",
                       "-lm", "-latomic", "-pthread");
     }
+  else if (is_windows_platform (*platform))
+    {
+      if (use_msvc)
+        nob_cmd_append (&compile_cmd, "/link", "user32.lib", "gdi32.lib",
+                        "winmm.lib");
+      else
+        nob_cmd_append (&compile_cmd, "-luser32", "-lgdi32", "-lwinmm",
+                        "-lm", "-latomic");
+    }
+  else
+    nob_cmd_append (&compile_cmd, "-lm", "-latomic", "-pthread");
 
   if (compiler_supports_sse2 ())
     {

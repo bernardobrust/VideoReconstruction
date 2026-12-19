@@ -2,6 +2,8 @@
 - Optimize going back frames beyond cache (maybe study how VLC does it?)
 - Optimize frame jumping
 - Improve responsiveness on other display sizes
+- Improve readmes
+- Fix warnings
 
 ### Per-file basis
 - @IMPROVEMENT, inspector/ - Check if including c files directly in `operations.c` is a good idea
@@ -9,23 +11,27 @@
 
 ## Checklists
 ### Modified libraries
-- [ ] Hack libdav1d (and FFmpeg as a consequence) to export compression data:
+- [x] Hack libdav1d (and FFmpeg as a consequence) to export compression data:
 	- [x] MVs
-	- [ ] Transforms
-	- [ ] Intra prediction
-	- [ ] Reference-frame identity and temporal offset for each MV, including both references for compound prediction
-	- [ ] Full block partition geometry/tree, including intra-coded blocks without MVs
-	- [ ] Per-block prediction mode and reference-list indices
-	- [ ] Frame-level global motion parameters for camera-motion analysis
-- [ ] Build a sample program to check that, likely a test file
+	- [x] Transforms
+	- [x] Intra prediction
+	- [x] Reference-frame identity and temporal offset for each MV, including both references for compound prediction
+	- [x] Full block partition geometry/tree, including intra-coded blocks without MVs
+	- [x] Per-block prediction mode and reference-list indices
+	- [x] Frame-level global motion parameters for camera-motion analysis
+- [x] Build a sample program to check that, likely a test file
 - [x] Change the decoder to use the modified versions of the libs
+- [ ] MSYS build
+- [ ] MSCV library build
+- [ ] Linux native library build
+- [ ] Github releases builds give compiler + OS
 
 ### Research
 We'll add a lot more stuff here as the project advances
 
 - [x] Write a draft for the paper
 - [x] Update/Improve the paper
-- [ ] Define a file format for the data (draft at `docs/export_format.md`)
+- [x] Define a file format for the data (draft at `docs/export_format.md`)
 - [ ] Add the paper (after it gets approved)
 - [ ] Start writing in `research/` what comes up as interesting, methodology, etc.
 
