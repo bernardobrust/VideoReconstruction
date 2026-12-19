@@ -251,7 +251,7 @@ detect_platform (void)
 
 #define WINDOWS_MOD_LIBS_URL                                                  \
   "https://github.com/bernardobrust/VideoReconstruction/releases/download/"   \
-  "Experimental/windows_mod_libs.zip"
+  "Experiemental-full/windows_mod_libs.zip"
 
 #define LINUX_MOD_LIBS_URL                                                    \
   "https://github.com/bernardobrust/VideoReconstruction/releases/download/"   \

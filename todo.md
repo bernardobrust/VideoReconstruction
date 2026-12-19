@@ -21,10 +21,10 @@
 	- [x] Frame-level global motion parameters for camera-motion analysis
 - [x] Build a sample program to check that, likely a test file
 - [x] Change the decoder to use the modified versions of the libs
-- [ ] MSYS build
+- [x] MSYS build
 - [ ] MSCV library build
 - [ ] Linux native library build
-- [ ] Github releases builds give compiler + OS
+- [ ] Github releases builds give compiler + OS (partial, MSYS only)
 
 ### Research
 We'll add a lot more stuff here as the project advances
@@ -43,7 +43,7 @@ We'll add a lot more stuff here as the project advances
 - [x] FFmpeg integration
 - [x] Modified library integration for Windows
 - [x] Modified library integration for GNU + Linux (I'll likely do this from a native machine to make sure every step works)
-- [ ] Check the compilation flags of the libraries, optimize as much as possible
+- [x] Check the compilation flags of the libraries, optimize as much as possible
 - [x] Get testing data (For test fixtures)
 
 ### Performance
