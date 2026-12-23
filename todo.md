@@ -93,7 +93,7 @@ Should we test the rendering primitives?
 - [x] Draw transparent rectangle on top of frame (and arrow)
 - [x] Scale video resolution to pane dimensions
 - [x] Make UI fit well in the window (responsive measures)
-- [ ] Upscale mv resolution with zoom
+- [x] Upscale mv resolution with zoom
 
 ### Systems
 - [x] Event system (key presses and UI buttons)
