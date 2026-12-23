@@ -43,6 +43,7 @@ s32 *scale_x_map = NULL;
 RendererPlex *current_renderer = NULL;
 persist FrameInfo current_frame_info = { -1, AV_NOPTS_VALUE, 0, 0, 0.0 };
 global bool block_inspection_open = false;
+global bool temporal_coherence_enabled = true;
 global AVMotionVector inspected_block = { 0 };
 global s32 inspection_pane = 0;
 
@@ -327,6 +328,7 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
   state->zoom_w = zoom.w;
   state->zoom_h = zoom.h;
   state->show_data_overlay = show_data_overlay[pane];
+  state->temporal_coherence_enabled = temporal_coherence_enabled;
   state->block_inspection_open = block_inspection_open;
   state->inspected_block = inspected_block;
   state->pane = pane;
@@ -484,7 +486,8 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
     {
       RendererPlex source = { renderer->w, renderer->h, overlay_frame_buffer };
       renderer_draw_motion_vectors (
-          current_motion_vectors, current_motion_vector_count, &source, pool);
+          current_motion_vectors, current_motion_vector_count, &source, pool,
+          state->temporal_coherence_enabled);
     }
 
   operations_draw_inspected_block (
@@ -531,7 +534,8 @@ operations_render_frame (const RendererPlex *source,
           = (RendererPlex){ source->w, source->h, overlay_frame_buffer };
       if (state->show_data_overlay)
         renderer_draw_motion_vectors (motion_vectors, motion_vector_count,
-                                      &overlay_source, pool);
+                                      &overlay_source, pool,
+                                      state->temporal_coherence_enabled);
       source_buffer = overlay_frame_buffer;
     }
 
@@ -574,7 +578,8 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
     {
       RendererPlex source = { renderer->w, renderer->h, overlay_frame_buffer };
       renderer_draw_motion_vectors (
-          current_motion_vectors, current_motion_vector_count, &source, NULL);
+          current_motion_vectors, current_motion_vector_count, &source, NULL,
+          temporal_coherence_enabled);
     }
 
   operations_draw_inspected_block (

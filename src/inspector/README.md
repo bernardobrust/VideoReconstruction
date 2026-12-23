@@ -17,6 +17,7 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **Down / Up:** Decrease or increase playback speed
 - **F:** Toggle fullscreen
 - **T:** Toggle the data overlay
+- **Command palette → Temporal Coherence:** Normalize motion-vector arrows to point toward the future reference (on by default)
 - **S:** Toggle split screen
 - **1, 2 or left click:** Select pane
 - **M:** Toggle mirror mode (actions in one pane mirrored in the other)
@@ -37,6 +38,7 @@ In the command palette, use the arrow keys to select a command, **Enter** to run
 | Mirror panes | M |
 | Align panes | A |
 | Toggle motion vectors | T |
+| Toggle temporal coherence | Command palette |
 | Toggle fullscreen | F |
 | Increase playback speed | Up |
 | Decrease playback speed | Down |

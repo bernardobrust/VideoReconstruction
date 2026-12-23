@@ -22,6 +22,7 @@ typedef struct
   // Source-image crop used by the render worker
   s32 zoom_x, zoom_y, zoom_w, zoom_h;
   bool show_data_overlay;
+  bool temporal_coherence_enabled;
   bool block_inspection_open;
   AVMotionVector inspected_block;
   s32 pane, inspection_pane;

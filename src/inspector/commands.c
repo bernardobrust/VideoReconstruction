@@ -16,6 +16,7 @@ enum
   COMMAND_MIRROR_PANES,
   COMMAND_ALIGN_PANES,
   COMMAND_MOTION_VECTORS,
+  COMMAND_TEMPORAL_COHERENCE,
   COMMAND_FULLSCREEN,
   COMMAND_SPEED_UP,
   COMMAND_SLOW_DOWN,
@@ -29,8 +30,8 @@ enum
 global const char *const command_names[COMMAND_COUNT] = {
   "RESTART (R)",      "PLAY/PAUSE (SPACE)", "SPLIT SCREEN (S)",
   "MIRROR PANES (M)", "ALIGN PANES (A)",    "MOTION VECTORS (T)",
-  "FULLSCREEN (F)",   "SPEED UP (UP)",      "SLOW DOWN (DOWN)",
-  "JUMP TO FRAME",
+  "TEMPORAL COHERENCE (OFF)", "FULLSCREEN (F)", "SPEED UP (UP)",
+  "SLOW DOWN (DOWN)", "JUMP TO FRAME",
 };
 
 enum
@@ -71,6 +72,7 @@ local void commands_close (void);
 local void commands_execute (PlatformState *platform_state, s32 command);
 local bool commands_process_frame_input (bool *keys, s64 frame_count);
 local const char *commands_frame_input_status (void);
+local const char *commands_name (s32 command, char *buffer, u64 capacity);
 local void commands_draw_text (RendererPlex *renderer, const char *text, s32 x,
                                s32 y, u32 color, s32 scale);
 
@@ -336,7 +338,13 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
   else
     {
       for (i = 0; i < COMMAND_COUNT; ++i)
-        max_text_width = MAX (max_text_width, (s32)strlen (command_names[i]));
+        {
+          char command_text[64];
+
+          commands_name (i, command_text, sizeof (command_text));
+          max_text_width
+              = MAX (max_text_width, (s32)strlen (command_text));
+        }
       row_count = COMMAND_COUNT;
     }
   max_text_width *= RENDERER_FONT_5X7_ADVANCE * scale;
@@ -393,11 +401,14 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
 
   for (i = 0; i < COMMAND_COUNT; ++i)
     {
+      char command_text[64];
+
+      commands_name (i, command_text, sizeof (command_text));
       text_width
-          = (s32)strlen (command_names[i]) * RENDERER_FONT_5X7_ADVANCE * scale;
+          = (s32)strlen (command_text) * RENDERER_FONT_5X7_ADVANCE * scale;
       text_color = i == command_selected ? INSPECTOR_COLOR_WHITE
                                          : INSPECTOR_COLOR_MUTED_TEXT;
-      commands_draw_text (renderer, command_names[i],
+      commands_draw_text (renderer, command_text,
                           panel_left + (panel_width - text_width) / 2,
                           row_top + i * row_height
                               + (row_height - font_height) / 2,
@@ -481,6 +492,9 @@ commands_execute (PlatformState *platform_state, s32 command)
       if (split_screen_is_mirrored ())
         show_data_overlay[1 - pane] = !show_data_overlay[1 - pane];
       break;
+    case COMMAND_TEMPORAL_COHERENCE:
+      temporal_coherence_enabled = !temporal_coherence_enabled;
+      break;
     case COMMAND_FULLSCREEN:
       fullscreen = !fullscreen;
       platform_set_fullscreen (platform_state, fullscreen);
@@ -501,6 +515,21 @@ commands_execute (PlatformState *platform_state, s32 command)
     }
 
   needs_paused_redraw = true;
+}
+
+local const char *
+commands_name (s32 command, char *buffer, u64 capacity)
+{
+  assert (command >= 0 && command < COMMAND_COUNT && buffer != NULL
+          && capacity > 0);
+
+  if (command == COMMAND_TEMPORAL_COHERENCE)
+    snprintf (buffer, capacity, "TEMPORAL COHERENCE (%s)",
+              temporal_coherence_enabled ? "ON" : "OFF");
+  else
+    snprintf (buffer, capacity, "%s", command_names[command]);
+
+  return buffer;
 }
 
 local void
