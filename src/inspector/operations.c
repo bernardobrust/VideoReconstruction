@@ -62,7 +62,9 @@ local void scale_image_region (u32 *src, s32 src_w, s32 src_h, s32 zx, s32 zy,
                                RendererPool *pool);
 local void operations_draw_inspected_block (RendererPlex *renderer,
                                             bool inspection_open,
-                                            const AVMotionVector *block);
+                                            const AVMotionVector *block,
+                                            s32 crop_x, s32 crop_y, s32 crop_w,
+                                            s32 crop_h, s32 view_h);
 local void operations_draw_block_inspection_panel (
     RendererPlex *renderer, bool inspection_open, const AVMotionVector *block);
 
@@ -371,22 +373,35 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
 
 local void
 operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
-                                 const AVMotionVector *block)
+                                 const AVMotionVector *block, s32 crop_x,
+                                 s32 crop_y, s32 crop_w, s32 crop_h,
+                                 s32 view_h)
 {
   assert (renderer != NULL && block != NULL);
 
   s32 x, y, right, bottom, border_width;
+  f32 scale_x, scale_y;
   u32 color;
 
   if (!inspection_open)
     return;
 
-  x = block->dst_x;
-  y = block->dst_y;
-  right = x + block->w - 1;
-  bottom = y + block->h - 1;
+  scale_x = (f32)renderer->w / crop_w;
+  scale_y = (f32)view_h / crop_h;
+  x = (s32)roundf (((s32)block->dst_x - crop_x) * scale_x);
+  y = (s32)roundf (((s32)block->dst_y - crop_y) * scale_y);
+  right = (s32)roundf (((s32)block->dst_x + (s32)block->w - crop_x) * scale_x)
+          - 1;
+  bottom = (s32)roundf (((s32)block->dst_y + (s32)block->h - crop_y) * scale_y)
+           - 1;
+  if (right < 0 || bottom < 0 || x >= renderer->w || y >= view_h)
+    return;
+  x = MAX (x, 0);
+  y = MAX (y, 0);
+  right = MIN (right, renderer->w - 1);
+  bottom = MIN (bottom, view_h - 1);
   border_width = MIN (MAX (inspector_ui_measure (renderer, 2), 3),
-                      MIN (block->w, block->h));
+                      MIN (MAX (1, right - x + 1), MAX (1, bottom - y + 1)));
   color = INSPECTOR_COLOR_SELECTED_BLOCK;
 
   draw_rectangle (x, y, right, y + border_width - 1, color, renderer);
@@ -482,17 +497,6 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
 
   memcpy (overlay_frame_buffer, clean_frame_buffer,
           (u64)renderer->w * renderer->h * sizeof (u32));
-  if (state->show_data_overlay)
-    {
-      RendererPlex source = { renderer->w, renderer->h, overlay_frame_buffer };
-      renderer_draw_motion_vectors (
-          current_motion_vectors, current_motion_vector_count, &source, pool,
-          state->temporal_coherence_enabled);
-    }
-
-  operations_draw_inspected_block (
-      &(RendererPlex){ renderer->w, renderer->h, overlay_frame_buffer },
-      state->block_inspection_open, &state->inspected_block);
   video_height = state->block_inspection_open ? MAX (1, renderer->h * 3 / 4)
                                               : renderer->h;
 
@@ -500,6 +504,15 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
                       state->zoom_x, state->zoom_y, state->zoom_w,
                       state->zoom_h, renderer->image_buffer, renderer->w,
                       video_height, pool);
+  if (state->show_data_overlay)
+    renderer_draw_motion_vectors (
+        current_motion_vectors, current_motion_vector_count, renderer, pool,
+        state->temporal_coherence_enabled, state->zoom_x, state->zoom_y,
+        state->zoom_w, state->zoom_h, video_height);
+  operations_draw_inspected_block (renderer, state->block_inspection_open,
+                                   &state->inspected_block, state->zoom_x,
+                                   state->zoom_y, state->zoom_w, state->zoom_h,
+                                   video_height);
   draw_frame_info (renderer, frame_info);
   operations_draw_block_inspection_panel (
       renderer, state->block_inspection_open, &state->inspected_block);
@@ -513,7 +526,6 @@ operations_render_frame (const RendererPlex *source,
                          const OperationsRenderState *state,
                          const FrameInfo *frame_info)
 {
-  RendererPlex overlay_source;
   u32 *source_buffer;
   s32 video_height;
   bool inspect_this_pane;
@@ -530,20 +542,7 @@ operations_render_frame (const RendererPlex *source,
     {
       memcpy (overlay_frame_buffer, source_buffer,
               (u64)source->w * source->h * sizeof (u32));
-      overlay_source
-          = (RendererPlex){ source->w, source->h, overlay_frame_buffer };
-      if (state->show_data_overlay)
-        renderer_draw_motion_vectors (motion_vectors, motion_vector_count,
-                                      &overlay_source, pool,
-                                      state->temporal_coherence_enabled);
       source_buffer = overlay_frame_buffer;
-    }
-
-  if (inspect_this_pane)
-    {
-      overlay_source = (RendererPlex){ source->w, source->h, source_buffer };
-      operations_draw_inspected_block (&overlay_source, true,
-                                       &state->inspected_block);
     }
 
   video_height
@@ -553,6 +552,14 @@ operations_render_frame (const RendererPlex *source,
                       state->zoom_y, state->zoom_w, state->zoom_h,
                       destination->image_buffer, destination->w, video_height,
                       pool);
+  if (state->show_data_overlay)
+    renderer_draw_motion_vectors (
+        motion_vectors, motion_vector_count, destination, pool,
+        state->temporal_coherence_enabled, state->zoom_x, state->zoom_y,
+        state->zoom_w, state->zoom_h, video_height);
+  operations_draw_inspected_block (
+      destination, inspect_this_pane, &state->inspected_block, state->zoom_x,
+      state->zoom_y, state->zoom_w, state->zoom_h, video_height);
   draw_frame_info (destination, frame_info);
   operations_draw_block_inspection_panel (destination, inspect_this_pane,
                                           &state->inspected_block);
@@ -572,25 +579,21 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
       split_screen_is_enabled () ? split_screen_get_selected_pane () : 0);
   memcpy (overlay_frame_buffer, clean_frame_buffer,
           (u64)renderer->w * renderer->h * sizeof (u32));
-  if (show_data_overlay[split_screen_is_enabled ()
-                            ? split_screen_get_selected_pane ()
-                            : 0])
-    {
-      RendererPlex source = { renderer->w, renderer->h, overlay_frame_buffer };
-      renderer_draw_motion_vectors (
-          current_motion_vectors, current_motion_vector_count, &source, NULL,
-          temporal_coherence_enabled);
-    }
-
-  operations_draw_inspected_block (
-      &(RendererPlex){ renderer->w, renderer->h, overlay_frame_buffer },
-      block_inspection_open, &inspected_block);
   video_height = block_inspection_open && !split_screen_is_enabled ()
                      ? MAX (1, renderer->h * 3 / 4)
                      : renderer->h;
   scale_image_region (overlay_frame_buffer, renderer->w, renderer->h, cur.x,
                       cur.y, cur.w, cur.h, renderer->image_buffer, renderer->w,
                       video_height, NULL);
+  if (show_data_overlay[split_screen_is_enabled ()
+                            ? split_screen_get_selected_pane ()
+                            : 0])
+    renderer_draw_motion_vectors (
+        current_motion_vectors, current_motion_vector_count, renderer, NULL,
+        temporal_coherence_enabled, cur.x, cur.y, cur.w, cur.h, video_height);
+  operations_draw_inspected_block (renderer, block_inspection_open,
+                                   &inspected_block, cur.x, cur.y, cur.w,
+                                   cur.h, video_height);
   draw_frame_info (renderer, &current_frame_info);
   if (split_screen_is_enabled ())
     {

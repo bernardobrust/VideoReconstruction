@@ -152,9 +152,6 @@ video_only:
       platform_set_fullscreen (&platform_state, true);
     }
 
-  renderer_motion_vectors_set_display_resolution (
-      platform_get_screen_resolution (&platform_state));
-
   // Derive the default frame interval from the video's frame rate
   AVRational video_fps
       = av_guess_frame_rate (video_plex->fmt, video_plex->stream, NULL);

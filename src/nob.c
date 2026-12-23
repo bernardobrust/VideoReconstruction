@@ -296,10 +296,10 @@ pull_windows_mod_libs (void)
 
   nob_log (NOB_INFO, "Extracting modified libraries to lib/");
   cmd = (Nob_Cmd){ 0 };
-  nob_cmd_append (
-      &cmd, "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-      "Expand-Archive -LiteralPath 'build/windows_mod_libs.zip' "
-      "-DestinationPath 'lib' -Force");
+  nob_cmd_append (&cmd, "powershell.exe", "-NoProfile", "-NonInteractive",
+                  "-Command",
+                  "Expand-Archive -LiteralPath 'build/windows_mod_libs.zip' "
+                  "-DestinationPath 'lib' -Force");
   if (!nob_cmd_run (&cmd))
     {
       nob_log (NOB_ERROR, "Failed to extract %s into lib/", zip_path);
@@ -680,14 +680,12 @@ main (s32 argc, byte **argv)
         }
       else
         {
-          nob_cmd_append (&compile_cmd, "-Ilib/windows/include",
-                          "lib/windows/lib/avformat.lib",
-                          "lib/windows/lib/avcodec.lib",
-                          "lib/windows/lib/swscale.lib",
-                          "lib/windows/lib/avutil.lib",
-                          "lib/windows/lib/libdav1d.a", "-lbcrypt",
-                          "-lshell32", "-luser32", "-lgdi32", "-lwinmm",
-                          "-lole32", "-latomic", "-lm");
+          nob_cmd_append (
+              &compile_cmd, "-Ilib/windows/include",
+              "lib/windows/lib/avformat.lib", "lib/windows/lib/avcodec.lib",
+              "lib/windows/lib/swscale.lib", "lib/windows/lib/avutil.lib",
+              "lib/windows/lib/libdav1d.a", "-lbcrypt", "-lshell32",
+              "-luser32", "-lgdi32", "-lwinmm", "-lole32", "-latomic", "-lm");
         }
     }
   else if (!str_eq (*target, "tests"))
@@ -727,8 +725,8 @@ main (s32 argc, byte **argv)
         nob_cmd_append (&compile_cmd, "/link", "user32.lib", "gdi32.lib",
                         "winmm.lib");
       else
-        nob_cmd_append (&compile_cmd, "-luser32", "-lgdi32", "-lwinmm",
-                        "-lm", "-latomic");
+        nob_cmd_append (&compile_cmd, "-luser32", "-lgdi32", "-lwinmm", "-lm",
+                        "-latomic");
     }
   else
     nob_cmd_append (&compile_cmd, "-lm", "-latomic", "-pthread");

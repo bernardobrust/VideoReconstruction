@@ -28,10 +28,17 @@ enum
 };
 
 global const char *const command_names[COMMAND_COUNT] = {
-  "RESTART (R)",      "PLAY/PAUSE (SPACE)", "SPLIT SCREEN (S)",
-  "MIRROR PANES (M)", "ALIGN PANES (A)",    "MOTION VECTORS (T)",
-  "TEMPORAL COHERENCE (OFF)", "FULLSCREEN (F)", "SPEED UP (UP)",
-  "SLOW DOWN (DOWN)", "JUMP TO FRAME",
+  "RESTART (R)",
+  "PLAY/PAUSE (SPACE)",
+  "SPLIT SCREEN (S)",
+  "MIRROR PANES (M)",
+  "ALIGN PANES (A)",
+  "MOTION VECTORS (T)",
+  "TEMPORAL COHERENCE (OFF)",
+  "FULLSCREEN (F)",
+  "SPEED UP (UP)",
+  "SLOW DOWN (DOWN)",
+  "JUMP TO FRAME",
 };
 
 enum
@@ -342,8 +349,7 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
           char command_text[64];
 
           commands_name (i, command_text, sizeof (command_text));
-          max_text_width
-              = MAX (max_text_width, (s32)strlen (command_text));
+          max_text_width = MAX (max_text_width, (s32)strlen (command_text));
         }
       row_count = COMMAND_COUNT;
     }
@@ -408,11 +414,10 @@ commands_draw (RendererPlex *renderer, RendererPool *pool)
           = (s32)strlen (command_text) * RENDERER_FONT_5X7_ADVANCE * scale;
       text_color = i == command_selected ? INSPECTOR_COLOR_WHITE
                                          : INSPECTOR_COLOR_MUTED_TEXT;
-      commands_draw_text (renderer, command_text,
-                          panel_left + (panel_width - text_width) / 2,
-                          row_top + i * row_height
-                              + (row_height - font_height) / 2,
-                          text_color, scale);
+      commands_draw_text (
+          renderer, command_text, panel_left + (panel_width - text_width) / 2,
+          row_top + i * row_height + (row_height - font_height) / 2,
+          text_color, scale);
     }
 }
 

@@ -13,10 +13,10 @@
 local bool
 range_valid (u64 total, u32 offset, u32 count, u64 element_size)
 {
-  return count == 0 ? offset == 0
-                    : offset >= sizeof (Dav1dCompressionData)
-                          && offset <= total
-                          && (u64)count <= (total - offset) / element_size;
+  return count == 0
+             ? offset == 0
+             : offset >= sizeof (Dav1dCompressionData) && offset <= total
+                   && (u64)count <= (total - offset) / element_size;
 }
 
 local bool
@@ -52,20 +52,24 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
       if (header.blocks_offset)
         blocks = (const void *)(side_data->data + header.blocks_offset);
       if (header.partitions_offset)
-        partitions = (const void *)(side_data->data + header.partitions_offset);
+        partitions
+            = (const void *)(side_data->data + header.partitions_offset);
       if (header.transforms_offset)
-        transforms = (const void *)(side_data->data + header.transforms_offset);
+        transforms
+            = (const void *)(side_data->data + header.transforms_offset);
       if (header.global_motion_offset)
-        global_motion = (const void *)(side_data->data + header.global_motion_offset);
+        global_motion
+            = (const void *)(side_data->data + header.global_motion_offset);
     }
 
   if (fprintf (output,
                "FRAME %llu PTS %lld SIZE %d %d BLOCKS %u PARTITIONS %u "
                "TRANSFORMS %u GLOBAL_MOTION %u\n",
-               (unsigned long long)frame_number,
-               (long long)frame->pts, frame->width, frame->height,
-               header.n_blocks, header.n_partitions, header.n_transforms,
-               header.n_global_motion) < 0)
+               (unsigned long long)frame_number, (long long)frame->pts,
+               frame->width, frame->height, header.n_blocks,
+               header.n_partitions, header.n_transforms,
+               header.n_global_motion)
+      < 0)
     return false;
 
   for (i = 0; i < header.n_global_motion; i++)
@@ -74,14 +78,16 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
                  global_motion[i].order_hint, global_motion[i].type,
                  global_motion[i].matrix[0], global_motion[i].matrix[1],
                  global_motion[i].matrix[2], global_motion[i].matrix[3],
-                 global_motion[i].matrix[4], global_motion[i].matrix[5]) < 0)
+                 global_motion[i].matrix[4], global_motion[i].matrix[5])
+        < 0)
       return false;
 
   for (i = 0; i < header.n_partitions; i++)
-    if (fprintf (output, "PART %u %u %u %u %u %u %u\n",
-                 partitions[i].x, partitions[i].y, partitions[i].w,
-                 partitions[i].h, partitions[i].level,
-                 partitions[i].partition, partitions[i].forced) < 0)
+    if (fprintf (output, "PART %u %u %u %u %u %u %u\n", partitions[i].x,
+                 partitions[i].y, partitions[i].w, partitions[i].h,
+                 partitions[i].level, partitions[i].partition,
+                 partitions[i].forced)
+        < 0)
       return false;
 
   for (i = 0; i < header.n_blocks; i++)
@@ -91,9 +97,8 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
                    "BLOCK %u %u %u %u %u %u %u %u %u "
                    "%d %d %d %d %d %d %d %d %d %d %d %d "
                    "%u %u %u %u %u %u %u %u %u\n",
-                   b->x, b->y, b->w, b->h, b->partition,
-                   b->partition_level, b->flags, b->prediction_mode[0],
-                   b->prediction_mode[1],
+                   b->x, b->y, b->w, b->h, b->partition, b->partition_level,
+                   b->flags, b->prediction_mode[0], b->prediction_mode[1],
                    b->reference[0], b->reference[1], b->temporal_offset[0],
                    b->temporal_offset[1], b->motion_x[0], b->motion_y[0],
                    b->motion_x[1], b->motion_y[1], b->y_angle, b->uv_angle,
@@ -101,7 +106,8 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
                    b->reference_slot[1], b->reference_order_hint[0],
                    b->reference_order_hint[1], b->n_references,
                    b->palette_size[0], b->palette_size[1],
-                   b->filter_intra_mode, b->motion_mode) < 0)
+                   b->filter_intra_mode, b->motion_mode)
+          < 0)
         return false;
       for (u32 plane = 0; plane < 3; plane++)
         {
@@ -119,10 +125,10 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
     }
 
   for (i = 0; i < header.n_transforms; i++)
-    if (fprintf (output, "TX %u %u %u %u %u %u %u\n",
-                 transforms[i].plane, transforms[i].x, transforms[i].y,
-                 transforms[i].w, transforms[i].h, transforms[i].type,
-                 transforms[i].skipped) < 0)
+    if (fprintf (output, "TX %u %u %u %u %u %u %u\n", transforms[i].plane,
+                 transforms[i].x, transforms[i].y, transforms[i].w,
+                 transforms[i].h, transforms[i].type, transforms[i].skipped)
+        < 0)
       return false;
 
   return fputs ("END_FRAME\n", output) >= 0;
@@ -165,7 +171,8 @@ export_compression_data_to (const char *video_file, const char *data_file)
         {
           if (!write_frame_data (output, video->frame, frame_number++))
             {
-              fprintf (stderr, "Invalid or unwritable AV1 compression data.\n");
+              fprintf (stderr,
+                       "Invalid or unwritable AV1 compression data.\n");
               goto done;
             }
           av_frame_unref (video->frame);
