@@ -707,6 +707,14 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
       return result;
     }
 
+  platform_mutex_lock (&playback->state_mutex);
+  operations_track_inspected_block (pane, frame.frame_number,
+                                    frame.motion_vectors,
+                                    frame.motion_vector_count, frame.blocks,
+                                    frame.block_count);
+  operations_get_render_state (&render_state, pane);
+  platform_mutex_unlock (&playback->state_mutex);
+
   frame_info = (FrameInfo){
     frame.frame_number,
     video_frame_timestamp (playback->video, frame.frame_number),

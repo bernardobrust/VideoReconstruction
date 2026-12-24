@@ -20,7 +20,9 @@ frame_queue_memory_required (s32 w, s32 h, s32 capacity)
              + (u64)capacity * sizeof (bool) + (u64)capacity * sizeof (s32)
              + (u64)capacity * sizeof (s32)
              + (u64)capacity * sizeof (AVMotionVector *)
-             + (u64)capacity * sizeof (s64) + (u64)capacity * sizeof (s32) * 2;
+             + (u64)capacity * sizeof (FrameQueueBlockRect *)
+             + (u64)capacity * sizeof (s64)
+             + (u64)capacity * sizeof (s32) * 4;
   frame_bytes = (u64)w * (u64)h * sizeof (u32);
 
   assert (metadata <= UINT64_MAX
@@ -42,6 +44,7 @@ frame_queue_capacity_for_bytes (s32 w, s32 h, u64 byte_budget)
   per_frame = (u64)w * (u64)h * sizeof (u32);
   overhead_per_frame = sizeof (RendererPlex) + sizeof (s32) * 5
                        + sizeof (bool) * 2 + sizeof (AVMotionVector *)
+                       + sizeof (FrameQueueBlockRect *) + sizeof (s32) * 2
                        + sizeof (s64);
 
   if (byte_budget <= 256 || per_frame > UINT64_MAX - overhead_per_frame)
@@ -99,6 +102,8 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   queue->motion_vectors
       = arena_alloc (arena, (u64)capacity * sizeof (*queue->motion_vectors),
                      _Alignof (AVMotionVector *));
+  queue->blocks = arena_alloc (arena, (u64)capacity * sizeof (*queue->blocks),
+                               _Alignof (FrameQueueBlockRect *));
   queue->frame_numbers = arena_alloc (
       arena, (u64)capacity * sizeof (*queue->frame_numbers), _Alignof (s64));
   queue->motion_vector_counts = arena_alloc (
@@ -107,13 +112,20 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   queue->motion_vector_capacities = arena_alloc (
       arena, (u64)capacity * sizeof (*queue->motion_vector_capacities),
       _Alignof (s32));
+  queue->block_counts = arena_alloc (arena,
+                                     (u64)capacity * sizeof (*queue->block_counts),
+                                     _Alignof (s32));
+  queue->block_capacities = arena_alloc (
+      arena, (u64)capacity * sizeof (*queue->block_capacities),
+      _Alignof (s32));
 
   assert (queue->frames != NULL && queue->ready_indices != NULL
           && queue->history_indices != NULL && queue->occupied != NULL
           && queue->history_pinned != NULL && queue->history_readers != NULL
           && queue->motion_vectors != NULL && queue->frame_numbers != NULL
           && queue->motion_vector_counts != NULL
-          && queue->motion_vector_capacities != NULL);
+          && queue->motion_vector_capacities != NULL && queue->blocks != NULL
+          && queue->block_counts != NULL && queue->block_capacities != NULL);
 
   memset (queue->occupied, 0, (u64)capacity * sizeof (*queue->occupied));
   memset (queue->history_pinned, 0,
@@ -126,6 +138,10 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
           (u64)capacity * sizeof (*queue->motion_vector_counts));
   memset (queue->motion_vector_capacities, 0,
           (u64)capacity * sizeof (*queue->motion_vector_capacities));
+  memset (queue->blocks, 0, (u64)capacity * sizeof (*queue->blocks));
+  memset (queue->block_counts, 0, (u64)capacity * sizeof (*queue->block_counts));
+  memset (queue->block_capacities, 0,
+          (u64)capacity * sizeof (*queue->block_capacities));
 
   for (i = 0; i < capacity; ++i)
     {
@@ -151,7 +167,10 @@ frame_queue_destroy (FrameQueue *queue)
 
   // Call only after the decoder and consumer threads have stopped
   for (i = 0; i < queue->capacity; ++i)
-    free (queue->motion_vectors[i]);
+    {
+      free (queue->motion_vectors[i]);
+      free (queue->blocks[i]);
+    }
 
   platform_condition_destroy (&queue->slot_available);
   platform_condition_destroy (&queue->frame_ready);
@@ -228,11 +247,14 @@ frame_queue_acquire_write_internal (FrameQueue *queue, FrameQueueFrame *frame,
               frame->renderer = &queue->frames[i];
               frame->motion_vectors = queue->motion_vectors[i];
               frame->motion_vector_count = 0;
+              frame->blocks = queue->blocks[i];
+              frame->block_count = 0;
               frame->was_taken = false;
               frame->from_history = false;
               frame->frame_number = -1;
               frame->generation = queue->generation;
               queue->motion_vector_counts[i] = 0;
+              queue->block_counts[i] = 0;
 
               platform_mutex_unlock (&queue->mutex);
               return true;
@@ -405,6 +427,44 @@ frame_queue_copy_motion_vectors (FrameQueue *queue, FrameQueueFrame *frame,
 }
 
 void
+frame_queue_copy_block_rectangles (FrameQueue *queue, FrameQueueFrame *frame,
+                                   const u16 *block_records, s32 count,
+                                   u32 record_stride)
+{
+  FrameQueueBlockRect *resized, *destination;
+  const u16 *source;
+  s32 i;
+
+  assert (queue != NULL && frame != NULL && frame->index >= 0
+          && frame->index < queue->capacity && count >= 0
+          && (block_records != NULL || count == 0)
+          && (count == 0 || record_stride >= 4 * sizeof (u16)));
+  assert (queue->occupied[frame->index]);
+
+  if (count > queue->block_capacities[frame->index])
+    {
+      resized = realloc (queue->blocks[frame->index],
+                         (u64)count * sizeof (*resized));
+      assert (resized != NULL);
+      queue->blocks[frame->index] = resized;
+      queue->block_capacities[frame->index] = count;
+    }
+
+  destination = queue->blocks[frame->index];
+  for (i = 0; i < count; ++i)
+    {
+      source = (const u16 *)((const byte *)block_records + i * record_stride);
+      destination[i] = (FrameQueueBlockRect){
+        source[0], source[1], source[2], source[3]
+      };
+    }
+
+  queue->block_counts[frame->index] = count;
+  frame->blocks = destination;
+  frame->block_count = count;
+}
+
+void
 frame_queue_publish (FrameQueue *queue, FrameQueueFrame frame)
 {
   assert (queue != NULL && frame.index >= 0 && frame.index < queue->capacity);
@@ -531,6 +591,8 @@ frame_queue_take (FrameQueue *queue, FrameQueueFrame *frame)
   frame->renderer = &queue->frames[frame->index];
   frame->motion_vectors = queue->motion_vectors[frame->index];
   frame->motion_vector_count = queue->motion_vector_counts[frame->index];
+  frame->blocks = queue->blocks[frame->index];
+  frame->block_count = queue->block_counts[frame->index];
   frame->frame_number = queue->frame_numbers[frame->index];
   frame->generation = queue->generation;
   frame->was_taken = true;
@@ -641,6 +703,8 @@ frame_queue_history_move (FrameQueue *queue, s32 direction,
   frame->renderer = &queue->frames[index];
   frame->motion_vectors = queue->motion_vectors[index];
   frame->motion_vector_count = queue->motion_vector_counts[index];
+  frame->blocks = queue->blocks[index];
+  frame->block_count = queue->block_counts[index];
   frame->frame_number = queue->frame_numbers[index];
   frame->generation = queue->generation;
   frame->was_taken = false;
@@ -704,6 +768,8 @@ frame_queue_history_access (FrameQueue *queue, s64 frame_number,
               frame->renderer = &queue->frames[index];
               frame->motion_vectors = queue->motion_vectors[index];
               frame->motion_vector_count = queue->motion_vector_counts[index];
+              frame->blocks = queue->blocks[index];
+              frame->block_count = queue->block_counts[index];
               frame->frame_number = queue->frame_numbers[index];
               frame->generation = queue->generation;
               frame->was_taken = false;

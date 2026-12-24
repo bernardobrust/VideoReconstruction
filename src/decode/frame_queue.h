@@ -7,6 +7,11 @@
 
 typedef struct
 {
+  u16 x, y, w, h;
+} FrameQueueBlockRect;
+
+typedef struct
+{
   RendererPlex *frames;
   s32 *ready_indices;
   s32 *history_indices;
@@ -14,6 +19,8 @@ typedef struct
   s32 *history_readers;
   AVMotionVector **motion_vectors;
   s32 *motion_vector_counts, *motion_vector_capacities;
+  FrameQueueBlockRect **blocks;
+  s32 *block_counts, *block_capacities;
   s64 *frame_numbers;
   s32 capacity, ready_head, ready_count, history_head, history_count,
       history_cursor, history_capacity, future_capacity, w, h, terminal_result;
@@ -29,6 +36,8 @@ typedef struct
   RendererPlex *renderer;
   AVMotionVector *motion_vectors;
   s32 motion_vector_count;
+  FrameQueueBlockRect *blocks;
+  s32 block_count;
   s64 frame_number;
   u64 generation;
   bool was_taken, from_history;
@@ -49,6 +58,11 @@ void frame_queue_copy_motion_vectors (FrameQueue *queue,
                                       FrameQueueFrame *frame,
                                       const AVMotionVector *motion_vectors,
                                       s32 count);
+// Copy x/y/w/h from records whose first four u16 fields are block geometry
+void frame_queue_copy_block_rectangles (FrameQueue *queue,
+                                        FrameQueueFrame *frame,
+                                        const u16 *block_records, s32 count,
+                                        u32 record_stride);
 void frame_queue_publish (FrameQueue *queue, FrameQueueFrame frame);
 void frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame);
 void frame_queue_set_frame_number (FrameQueue *queue, FrameQueueFrame *frame,

@@ -130,7 +130,7 @@ Should we test the rendering primitives?
 - [ ] Export and inspect at the same time
 - [x] Command pallet
 - [x] Inspect motion vector pannel initial data
-- [ ] Track inspected blocks + report on size change
+- [x] Track inspected blocks + report on size change
 
 ### Extra
 - [ ] Data analysis pipeline

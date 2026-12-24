@@ -25,7 +25,7 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **R:** Go back to beggining of the video
 - **Mouse wheel:** Zoom in or out around the cursor
 - **Right Mouse Button:** Drag to pan the current zoom
-- **Left click on a motion-vector block:** Pause and open block inspection; click another visible block to switch selection, or click the pane's `x` to close it
+- **Left click on a motion-vector block:** Pause and open block inspection; the inspector follows it across frames and pauses to report and highlight a detected split or merge. Click another visible block to switch selection, or click the pane's `x` to close it
 - **Ctrl + P:** Open the command palette and pause playback
 
 In the command palette, use the arrow keys to select a command, **Enter** to run it, and **Esc** or **Ctrl + P** to close the palette. **Jump to Frame** accepts a zero-based frame number from the number row or numeric keypad, **Enter** to jump, or **Esc** to cancel.

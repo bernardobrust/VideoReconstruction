@@ -101,6 +101,10 @@ zoom_close_block_inspector (void)
 
   block_inspection_open = false;
   inspection_pane = 0;
+  inspected_block_tracking = false;
+  inspected_block_count = 0;
+  inspected_block_change = OPERATIONS_BLOCK_CHANGE_NONE;
+  inspected_changed_block_count = 0;
   needs_paused_redraw = true;
 }
 
@@ -114,7 +118,7 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   const AVMotionVector *motion_vectors;
   AVMotionVector selected_block;
   u64 area, smallest_area;
-  s64 source_x, source_y, center_x, center_y;
+  s64 source_x, source_y, center_x, center_y, selected_frame_number;
   s32 i, selected, zoom_w, zoom_h, max_x, max_y, video_height, pane_x, pane_w,
       motion_vector_count;
   bool was_open, same_inspection_pane, frame_acquired;
@@ -149,6 +153,7 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   source_y = zoom.y + ((s64)mouse_y * zoom.h) / video_height;
 
   frame_acquired = false;
+  selected_frame_number = current_frame_info.frame_number;
   if (split_screen_is_enabled ())
     {
       s64 frame_number = split_screen_get_frame_number (pane);
@@ -160,6 +165,7 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
         return false;
 
       frame_acquired = true;
+      selected_frame_number = frame_number;
       motion_vectors = frame.motion_vectors;
       motion_vector_count = frame.motion_vector_count;
     }
@@ -205,6 +211,16 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   if (!was_open || pane != inspection_pane)
     inspection_pane = pane;
   inspected_block = selected_block;
+  tracked_block = selected_block;
+  tracked_frame_number = selected_frame_number;
+  inspected_block_tracking = true;
+  inspected_blocks[0] = (OperationsBlockRect){
+    selected_block.dst_x, selected_block.dst_y, selected_block.w,
+    selected_block.h
+  };
+  inspected_block_count = 1;
+  inspected_block_change = OPERATIONS_BLOCK_CHANGE_NONE;
+  inspected_changed_block_count = 0;
   zoom_w = same_inspection_pane ? base_zoom.w
                                 : MAX (1, (s32)((s64)base_zoom.w * 4 / 5));
   zoom_h = same_inspection_pane ? base_zoom.h

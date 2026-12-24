@@ -1,6 +1,7 @@
 #pragma once
 
 #include "arena.h"
+#include "frame_queue.h"
 #include "macros.h"
 #include "platform.h"
 #include "renderer.h"
@@ -17,6 +18,19 @@ typedef struct
   f64 frame_rate;
 } FrameInfo;
 
+enum
+{
+  OPERATIONS_MAX_INSPECTED_BLOCKS = 256,
+  OPERATIONS_BLOCK_CHANGE_NONE,
+  OPERATIONS_BLOCK_CHANGE_SPLIT,
+  OPERATIONS_BLOCK_CHANGE_MERGE
+};
+
+typedef struct
+{
+  s32 x, y, w, h;
+} OperationsBlockRect;
+
 typedef struct
 {
   // Source-image crop used by the render worker
@@ -25,6 +39,8 @@ typedef struct
   bool temporal_coherence_enabled;
   bool block_inspection_open;
   AVMotionVector inspected_block;
+  OperationsBlockRect inspected_blocks[OPERATIONS_MAX_INSPECTED_BLOCKS];
+  s32 inspected_block_count, block_change, changed_block_count;
   s32 pane, inspection_pane;
 } OperationsRenderState;
 
@@ -46,7 +62,15 @@ void operations_set_paused_frame_info (const FrameInfo *frame_info);
 // Save a decoded frame and its motion vectors for rendering
 void operations_on_frame_decoded (RendererPlex *renderer,
                                   const AVMotionVector *motion_vectors,
-                                  s32 motion_vector_count);
+                                  s32 motion_vector_count,
+                                  const FrameQueueBlockRect *blocks,
+                                  s32 block_count, s64 frame_number);
+// Follow the selected block in a pane using the next frame's reference vectors
+void operations_track_inspected_block (s32 pane, s64 frame_number,
+                                       const AVMotionVector *motion_vectors,
+                                       s32 motion_vector_count,
+                                       const FrameQueueBlockRect *blocks,
+                                       s32 block_count);
 // Copy mutable operation state while the caller holds the inspector state lock
 void operations_get_render_state (OperationsRenderState *state, s32 pane);
 // Render a frame using the captured crop and overlay settings

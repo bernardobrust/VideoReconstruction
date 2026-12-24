@@ -46,6 +46,13 @@ global bool block_inspection_open = false;
 global bool temporal_coherence_enabled = true;
 global AVMotionVector inspected_block = { 0 };
 global s32 inspection_pane = 0;
+global OperationsBlockRect inspected_blocks[OPERATIONS_MAX_INSPECTED_BLOCKS];
+global s32 inspected_block_count = 0;
+global s32 inspected_block_change = OPERATIONS_BLOCK_CHANGE_NONE;
+global s32 inspected_changed_block_count = 0;
+global AVMotionVector tracked_block = { 0 };
+global s64 tracked_frame_number = -1;
+global bool inspected_block_tracking = false;
 
 bool is_panning = false, needs_paused_redraw = true;
 bool show_data_overlay[2] = { true, true };
@@ -61,12 +68,24 @@ local void scale_image_region (u32 *src, s32 src_w, s32 src_h, s32 zx, s32 zy,
                                s32 zw, s32 zh, u32 *dst, s32 dst_w, s32 dst_h,
                                RendererPool *pool);
 local void operations_draw_inspected_block (RendererPlex *renderer,
-                                            bool inspection_open,
-                                            const AVMotionVector *block,
+                                            const OperationsBlockRect *block,
+                                            bool emphasize,
                                             s32 crop_x, s32 crop_y, s32 crop_w,
                                             s32 crop_h, s32 view_h);
+local void operations_draw_inspected_blocks (
+    RendererPlex *renderer, bool inspection_open,
+    const OperationsBlockRect *blocks, s32 block_count, bool emphasize,
+    s32 crop_x, s32 crop_y, s32 crop_w, s32 crop_h, s32 view_h);
+local bool operations_track_block (s32 pane, s64 frame_number,
+                                   const AVMotionVector *motion_vectors,
+                                   s32 motion_vector_count,
+                                   const FrameQueueBlockRect *blocks,
+                                   s32 block_count);
+local void operations_follow_inspected_block (s32 pane,
+                                              const AVMotionVector *block);
 local void operations_draw_block_inspection_panel (
-    RendererPlex *renderer, bool inspection_open, const AVMotionVector *block);
+    RendererPlex *renderer, bool inspection_open, const AVMotionVector *block,
+    s32 block_change, s32 changed_block_count, s64 frame_number);
 
 local void
 add_array_size (u64 *total, u64 count, u64 element_size)
@@ -290,7 +309,9 @@ process_input (PlatformState *p, InspectorPlayback *playback)
 void
 operations_on_frame_decoded (RendererPlex *renderer,
                              const AVMotionVector *motion_vectors,
-                             s32 motion_vector_count)
+                             s32 motion_vector_count,
+                             const FrameQueueBlockRect *blocks, s32 block_count,
+                             s64 frame_number)
 {
   AVMotionVector *resized;
 
@@ -315,6 +336,255 @@ operations_on_frame_decoded (RendererPlex *renderer,
             (u64)motion_vector_count * sizeof (*motion_vectors));
 
   current_motion_vector_count = motion_vector_count;
+  if (!split_screen_is_enabled ())
+    operations_track_block (0, frame_number, motion_vectors,
+                            motion_vector_count, blocks, block_count);
+}
+
+void
+operations_track_inspected_block (s32 pane, s64 frame_number,
+                                  const AVMotionVector *motion_vectors,
+                                  s32 motion_vector_count,
+                                  const FrameQueueBlockRect *blocks,
+                                  s32 block_count)
+{
+  assert (pane >= 0 && pane < 2 && frame_number >= 0
+          && (motion_vectors != NULL || motion_vector_count == 0)
+          && motion_vector_count >= 0 && (blocks != NULL || block_count == 0)
+          && block_count >= 0);
+
+  operations_track_block (pane, frame_number, motion_vectors,
+                          motion_vector_count, blocks, block_count);
+}
+
+local s64
+operations_block_overlap (s32 ax, s32 ay, s32 aw, s32 ah, s32 bx, s32 by,
+                          s32 bw, s32 bh)
+{
+  s32 left, top, right, bottom;
+
+  left = MAX (ax, bx);
+  top = MAX (ay, by);
+  right = MIN (ax + aw, bx + bw);
+  bottom = MIN (ay + ah, by + bh);
+
+  return right > left && bottom > top ? (s64)(right - left) * (bottom - top)
+                                      : 0;
+}
+
+local void
+operations_follow_inspected_block (s32 pane, const AVMotionVector *block)
+{
+  s32 first_pane, pane_count, action_pane, max_x, max_y, old_x, old_y;
+  s64 center_x, center_y;
+  ZoomRect zoom;
+
+  assert (pane >= 0 && pane < 2 && block != NULL && current_renderer != NULL);
+
+  first_pane = split_screen_is_enabled () && split_screen_is_mirrored () ? 0
+                                                                          : pane;
+  pane_count = split_screen_is_enabled () && split_screen_is_mirrored () ? 2
+                                                                         : 1;
+  center_x = (s64)block->dst_x + block->w / 2;
+  center_y = (s64)block->dst_y + block->h / 2;
+  for (action_pane = first_pane; action_pane < first_pane + pane_count;
+       ++action_pane)
+    {
+      if (zoom_stack[action_pane].len == 0)
+        continue;
+
+      zoom = get_current_zoom (action_pane);
+      old_x = zoom.x;
+      old_y = zoom.y;
+      max_x = current_renderer->w - zoom.w;
+      max_y = current_renderer->h - zoom.h;
+      zoom.x = clamp_s32 ((s32)(center_x - zoom.w / 2), 0, max_x);
+      zoom.y = clamp_s32 ((s32)(center_y - zoom.h / 2), 0, max_y);
+      if (zoom.x != old_x || zoom.y != old_y)
+        {
+          zoom_stack[action_pane].items[zoom_stack[action_pane].len - 1]
+              = zoom;
+          needs_paused_redraw = true;
+        }
+    }
+}
+
+local bool
+operations_track_block (s32 pane, s64 frame_number,
+                        const AVMotionVector *motion_vectors,
+                        s32 motion_vector_count,
+                        const FrameQueueBlockRect *blocks, s32 block_count)
+{
+  AVMotionVector candidates[OPERATIONS_MAX_INSPECTED_BLOCKS];
+  AVMotionVector block_vector;
+  const AVMotionVector *mv;
+  s64 overlap, covered_area, old_area, candidate_area, largest_area;
+  s32 candidate_count, i, j, pass, pass_count, same_size_candidate,
+      merge_candidate;
+  bool duplicate, changed;
+
+  assert (pane >= 0 && pane < 2 && frame_number >= 0
+          && (motion_vectors != NULL || motion_vector_count == 0)
+          && motion_vector_count >= 0 && (blocks != NULL || block_count == 0)
+          && block_count >= 0);
+
+  if (!block_inspection_open || !inspected_block_tracking
+      || pane != inspection_pane)
+    return false;
+  if (frame_number <= tracked_frame_number)
+    {
+      if (frame_number < tracked_frame_number)
+        tracked_frame_number = frame_number;
+      return false;
+    }
+
+  if (frame_number != tracked_frame_number + 1)
+    {
+      inspected_block_tracking = false;
+      return false;
+    }
+
+  old_area = (s64)tracked_block.w * tracked_block.h;
+  for (pass = 0; pass < 2; ++pass)
+    {
+      covered_area = 0;
+      candidate_count = 0;
+      same_size_candidate = -1;
+      merge_candidate = -1;
+      largest_area = 0;
+      pass_count = pass == 1 && block_count > 0 ? block_count
+                                               : motion_vector_count;
+
+      for (i = 0; i < pass_count; ++i)
+        {
+          if (pass == 1 && block_count > 0)
+            {
+              memset (&block_vector, 0, sizeof (block_vector));
+              block_vector.dst_x = (s16)blocks[i].x;
+              block_vector.dst_y = (s16)blocks[i].y;
+              block_vector.src_x = (s16)blocks[i].x;
+              block_vector.src_y = (s16)blocks[i].y;
+              block_vector.w = (u8)blocks[i].w;
+              block_vector.h = (u8)blocks[i].h;
+              mv = &block_vector;
+            }
+          else
+            mv = &motion_vectors[i];
+          if (mv->w <= 0 || mv->h <= 0
+              || (pass == 0 && mv->source >= 0))
+            continue;
+
+          if (pass == 0)
+            overlap = operations_block_overlap (
+                tracked_block.dst_x, tracked_block.dst_y, tracked_block.w,
+                tracked_block.h, mv->src_x, mv->src_y, mv->w, mv->h);
+          else
+            overlap = operations_block_overlap (
+                tracked_block.dst_x, tracked_block.dst_y, tracked_block.w,
+                tracked_block.h, mv->dst_x, mv->dst_y, mv->w, mv->h);
+          if (overlap == 0)
+            continue;
+
+          duplicate = false;
+          for (j = 0; j < candidate_count; ++j)
+            if (candidates[j].dst_x == mv->dst_x
+                && candidates[j].dst_y == mv->dst_y
+                && candidates[j].w == mv->w && candidates[j].h == mv->h)
+              {
+                duplicate = true;
+                break;
+              }
+          if (duplicate)
+            continue;
+
+          if (candidate_count == OPERATIONS_MAX_INSPECTED_BLOCKS)
+            continue;
+          candidates[candidate_count] = *mv;
+          covered_area += overlap;
+          candidate_area = (s64)mv->w * mv->h;
+          if (mv->w == tracked_block.w && mv->h == tracked_block.h)
+            same_size_candidate = candidate_count;
+          if (mv->w >= tracked_block.w && mv->h >= tracked_block.h
+              && candidate_area > old_area && candidate_area > largest_area)
+            {
+              merge_candidate = candidate_count;
+              largest_area = candidate_area;
+            }
+          ++candidate_count;
+        }
+
+      if (candidate_count > 0 && covered_area * 4 >= old_area * 3)
+        break;
+    }
+
+  if (candidate_count == 0)
+    {
+      tracked_frame_number = frame_number;
+      return false;
+    }
+
+  changed = false;
+  // Ignore incidental overlaps unless the candidates cover most of the block
+  if (merge_candidate >= 0 && covered_area * 4 >= old_area * 3)
+    {
+      inspected_block_change = OPERATIONS_BLOCK_CHANGE_MERGE;
+      inspected_changed_block_count = 1;
+      inspected_block_count = 1;
+      tracked_block = candidates[merge_candidate];
+      inspected_block = candidates[merge_candidate];
+      inspected_blocks[0] = (OperationsBlockRect){
+        tracked_block.dst_x, tracked_block.dst_y, tracked_block.w,
+        tracked_block.h
+      };
+      changed = true;
+    }
+  else if (covered_area * 4 >= old_area * 3)
+    {
+      inspected_block_count = 0;
+      for (i = 0; i < candidate_count; ++i)
+        if (candidates[i].w <= tracked_block.w
+            && candidates[i].h <= tracked_block.h
+            && (candidates[i].w < tracked_block.w
+                || candidates[i].h < tracked_block.h))
+          {
+            if (inspected_block_count == OPERATIONS_MAX_INSPECTED_BLOCKS)
+              break;
+            inspected_blocks[inspected_block_count++] = (OperationsBlockRect){
+              candidates[i].dst_x, candidates[i].dst_y, candidates[i].w,
+              candidates[i].h
+            };
+          }
+      if (inspected_block_count > 0)
+        {
+          inspected_block_change = OPERATIONS_BLOCK_CHANGE_SPLIT;
+          inspected_changed_block_count = inspected_block_count;
+          inspected_block = candidates[0];
+          tracked_block = candidates[0];
+          changed = true;
+        }
+      else if (same_size_candidate >= 0)
+        {
+          tracked_block = candidates[same_size_candidate];
+          inspected_block = tracked_block;
+          inspected_blocks[0] = (OperationsBlockRect){
+            tracked_block.dst_x, tracked_block.dst_y, tracked_block.w,
+            tracked_block.h
+          };
+          inspected_block_count = 1;
+          inspected_block_change = OPERATIONS_BLOCK_CHANGE_NONE;
+          inspected_changed_block_count = 0;
+          operations_follow_inspected_block (pane, &tracked_block);
+        }
+    }
+  tracked_frame_number = frame_number;
+  if (changed)
+    {
+      inspected_block_tracking = false;
+      operations_follow_inspected_block (pane, &tracked_block);
+      timeline_pause ();
+      needs_paused_redraw = true;
+    }
+  return changed;
 }
 
 void
@@ -333,6 +603,11 @@ operations_get_render_state (OperationsRenderState *state, s32 pane)
   state->temporal_coherence_enabled = temporal_coherence_enabled;
   state->block_inspection_open = block_inspection_open;
   state->inspected_block = inspected_block;
+  memcpy (state->inspected_blocks, inspected_blocks,
+          (u64)inspected_block_count * sizeof (*inspected_blocks));
+  state->inspected_block_count = inspected_block_count;
+  state->block_change = inspected_block_change;
+  state->changed_block_count = inspected_changed_block_count;
   state->pane = pane;
   state->inspection_pane = inspection_pane;
 }
@@ -372,10 +647,10 @@ draw_frame_info (RendererPlex *renderer, const FrameInfo *frame_info)
 }
 
 local void
-operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
-                                 const AVMotionVector *block, s32 crop_x,
-                                 s32 crop_y, s32 crop_w, s32 crop_h,
-                                 s32 view_h)
+operations_draw_inspected_block (RendererPlex *renderer,
+                                 const OperationsBlockRect *block,
+                                 bool emphasize, s32 crop_x, s32 crop_y,
+                                 s32 crop_w, s32 crop_h, s32 view_h)
 {
   assert (renderer != NULL && block != NULL);
 
@@ -383,24 +658,21 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
   f32 scale_x, scale_y;
   u32 color;
 
-  if (!inspection_open)
-    return;
-
   scale_x = (f32)renderer->w / crop_w;
   scale_y = (f32)view_h / crop_h;
-  x = (s32)roundf (((s32)block->dst_x - crop_x) * scale_x);
-  y = (s32)roundf (((s32)block->dst_y - crop_y) * scale_y);
-  right = (s32)roundf (((s32)block->dst_x + (s32)block->w - crop_x) * scale_x)
+  x = (s32)roundf ((block->x - crop_x) * scale_x);
+  y = (s32)roundf ((block->y - crop_y) * scale_y);
+  right = (s32)roundf ((block->x + block->w - crop_x) * scale_x)
           - 1;
-  bottom = (s32)roundf (((s32)block->dst_y + (s32)block->h - crop_y) * scale_y)
-           - 1;
+  bottom = (s32)roundf ((block->y + block->h - crop_y) * scale_y) - 1;
   if (right < 0 || bottom < 0 || x >= renderer->w || y >= view_h)
     return;
   x = MAX (x, 0);
   y = MAX (y, 0);
   right = MIN (right, renderer->w - 1);
   bottom = MIN (bottom, view_h - 1);
-  border_width = MIN (MAX (inspector_ui_measure (renderer, 2), 3),
+  border_width = MIN (MAX (inspector_ui_measure (renderer, emphasize ? 4 : 2),
+                           emphasize ? 5 : 3),
                       MIN (MAX (1, right - x + 1), MAX (1, bottom - y + 1)));
   color = INSPECTOR_COLOR_SELECTED_BLOCK;
 
@@ -412,8 +684,28 @@ operations_draw_inspected_block (RendererPlex *renderer, bool inspection_open,
 }
 
 local void
+operations_draw_inspected_blocks (RendererPlex *renderer,
+                                  bool inspection_open,
+                                  const OperationsBlockRect *blocks,
+                                  s32 block_count, bool emphasize,
+                                  s32 crop_x, s32 crop_y, s32 crop_w,
+                                  s32 crop_h, s32 view_h)
+{
+  s32 i;
+
+  assert (renderer != NULL && (blocks != NULL || block_count == 0)
+          && block_count >= 0);
+
+  if (!inspection_open)
+    return;
+  for (i = 0; i < block_count; ++i)
+    operations_draw_inspected_block (renderer, &blocks[i], emphasize,
+                                     crop_x, crop_y, crop_w, crop_h, view_h);
+}
+
+local void
 operations_draw_panel_text (RendererPlex *renderer, const char *text, s32 x,
-                            s32 y, s32 scale, s32 max_x)
+                            s32 y, s32 scale, s32 max_x, u32 color)
 {
   assert (renderer != NULL && text != NULL && scale > 0);
 
@@ -422,7 +714,7 @@ operations_draw_panel_text (RendererPlex *renderer, const char *text, s32 x,
   for (i = 0; text[i] != '\0' && x + RENDERER_FONT_5X7_WIDTH * scale <= max_x;
        ++i)
     {
-      draw_character (text[i], x, y, scale, INSPECTOR_COLOR_WHITE, renderer);
+      draw_character (text[i], x, y, scale, color, renderer);
       x += RENDERER_FONT_5X7_ADVANCE * scale;
     }
 }
@@ -430,14 +722,18 @@ operations_draw_panel_text (RendererPlex *renderer, const char *text, s32 x,
 local void
 operations_draw_block_inspection_panel (RendererPlex *renderer,
                                         bool inspection_open,
-                                        const AVMotionVector *block)
+                                        const AVMotionVector *block,
+                                        s32 block_change,
+                                        s32 changed_block_count,
+                                        s64 frame_number)
 {
   assert (renderer != NULL && block != NULL);
 
-  char text[3][80];
+  char text[4][80];
   const char *reference_direction;
   f64 magnitude;
-  s32 panel_top, scale, margin, line_width, row, x, y, max_x, dx, dy;
+  s32 panel_top, scale, event_scale, margin, line_width, row, x, y, max_x,
+      event_width, dx, dy;
   u32 background, border;
 
   if (!inspection_open)
@@ -463,6 +759,15 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
             block->dst_y, block->src_x, block->src_y);
   snprintf (text[2], sizeof (text[2]), "MV (%+d %+d) MAG %.2f", dx, dy,
             magnitude);
+  if (block_change == OPERATIONS_BLOCK_CHANGE_SPLIT)
+    snprintf (text[3], sizeof (text[3]), "SPLIT INTO %d BLOCKS",
+              changed_block_count);
+  else if (block_change == OPERATIONS_BLOCK_CHANGE_MERGE)
+    snprintf (text[3], sizeof (text[3]), "MERGED INTO %d X %d BLOCK",
+              block->w, block->h);
+  else
+    snprintf (text[3], sizeof (text[3]), "FOLLOWING FRAME %lld",
+              (long long)frame_number);
 
   draw_rectangle (0, panel_top, renderer->w - 1, renderer->h - 1, background,
                   renderer);
@@ -472,9 +777,33 @@ operations_draw_block_inspection_panel (RendererPlex *renderer,
 
   x = margin;
   y = panel_top + margin;
-  for (row = 0; row < (s32)(sizeof (text) / sizeof (text[0])); ++row)
+  for (row = 0; row < 3; ++row)
     operations_draw_panel_text (renderer, text[row], x, y + row * 9 * scale,
-                                scale, max_x);
+                                scale, max_x, INSPECTOR_COLOR_WHITE);
+
+  event_scale = scale;
+  if (block_change != OPERATIONS_BLOCK_CHANGE_NONE)
+    {
+      event_scale = scale + 1;
+      event_width = (s32)strlen (text[3]) * RENDERER_FONT_5X7_ADVANCE
+                    * event_scale;
+      if (event_width > renderer->w - 2 * margin)
+        {
+          event_scale = MAX (
+              scale, (renderer->w - 2 * margin)
+                         / ((s32)strlen (text[3]) * RENDERER_FONT_5X7_ADVANCE));
+          event_width = (s32)strlen (text[3]) * RENDERER_FONT_5X7_ADVANCE
+                        * event_scale;
+        }
+      x = MAX (margin, (renderer->w - event_width) / 2);
+      operations_draw_panel_text (
+          renderer, text[3], x, y + 3 * 9 * scale, event_scale,
+          renderer->w - margin - RENDERER_FONT_5X7_WIDTH * event_scale,
+          INSPECTOR_COLOR_SELECTED_BLOCK);
+    }
+  else
+    operations_draw_panel_text (renderer, text[3], x, y + 3 * 9 * scale,
+                                scale, max_x, INSPECTOR_COLOR_MUTED_TEXT);
 
   draw_character ('x', renderer->w - margin - RENDERER_FONT_5X7_WIDTH * scale,
                   panel_top + margin, scale, INSPECTOR_COLOR_WHITE, renderer);
@@ -509,13 +838,16 @@ operations_apply_zoom (RendererPlex *renderer, RendererPool *pool,
         current_motion_vectors, current_motion_vector_count, renderer, pool,
         state->temporal_coherence_enabled, state->zoom_x, state->zoom_y,
         state->zoom_w, state->zoom_h, video_height);
-  operations_draw_inspected_block (renderer, state->block_inspection_open,
-                                   &state->inspected_block, state->zoom_x,
-                                   state->zoom_y, state->zoom_w, state->zoom_h,
-                                   video_height);
+  operations_draw_inspected_blocks (
+      renderer, state->block_inspection_open, state->inspected_blocks,
+      state->inspected_block_count,
+      state->block_change != OPERATIONS_BLOCK_CHANGE_NONE, state->zoom_x,
+      state->zoom_y, state->zoom_w, state->zoom_h, video_height);
   draw_frame_info (renderer, frame_info);
   operations_draw_block_inspection_panel (
-      renderer, state->block_inspection_open, &state->inspected_block);
+      renderer, state->block_inspection_open, &state->inspected_block,
+      state->block_change, state->changed_block_count,
+      frame_info->frame_number);
 }
 
 void
@@ -557,12 +889,17 @@ operations_render_frame (const RendererPlex *source,
         motion_vectors, motion_vector_count, destination, pool,
         state->temporal_coherence_enabled, state->zoom_x, state->zoom_y,
         state->zoom_w, state->zoom_h, video_height);
-  operations_draw_inspected_block (
-      destination, inspect_this_pane, &state->inspected_block, state->zoom_x,
+  operations_draw_inspected_blocks (
+      destination, inspect_this_pane, state->inspected_blocks,
+      state->inspected_block_count,
+      state->block_change != OPERATIONS_BLOCK_CHANGE_NONE, state->zoom_x,
       state->zoom_y, state->zoom_w, state->zoom_h, video_height);
   draw_frame_info (destination, frame_info);
   operations_draw_block_inspection_panel (destination, inspect_this_pane,
-                                          &state->inspected_block);
+                                          &state->inspected_block,
+                                          state->block_change,
+                                          state->changed_block_count,
+                                          frame_info->frame_number);
 }
 
 void
@@ -591,9 +928,10 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
     renderer_draw_motion_vectors (
         current_motion_vectors, current_motion_vector_count, renderer, NULL,
         temporal_coherence_enabled, cur.x, cur.y, cur.w, cur.h, video_height);
-  operations_draw_inspected_block (renderer, block_inspection_open,
-                                   &inspected_block, cur.x, cur.y, cur.w,
-                                   cur.h, video_height);
+  operations_draw_inspected_blocks (
+      renderer, block_inspection_open, inspected_blocks, inspected_block_count,
+      inspected_block_change != OPERATIONS_BLOCK_CHANGE_NONE, cur.x, cur.y,
+      cur.w, cur.h, video_height);
   draw_frame_info (renderer, &current_frame_info);
   if (split_screen_is_enabled ())
     {
@@ -607,7 +945,10 @@ operations_render_paused (PlatformState *p, RendererPlex *renderer)
 
   if (!split_screen_is_enabled ())
     operations_draw_block_inspection_panel (renderer, block_inspection_open,
-                                            &inspected_block);
+                                            &inspected_block,
+                                            inspected_block_change,
+                                            inspected_changed_block_count,
+                                            current_frame_info.frame_number);
 
   platform_present (p);
   needs_paused_redraw = false;

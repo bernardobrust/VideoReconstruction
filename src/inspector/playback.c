@@ -3,22 +3,25 @@
 #include <assert.h>
 #include <string.h>
 
+#include <dav1d/compression_data.h>
+#include <libavutil/frame.h>
+#include <libavutil/motion_vector.h>
+
 #include "basic.h"
 #include "commands.h"
 #include "input.h"
 #include "operations.h"
 #include "split_screen.h"
-#include <libavutil/frame.h>
-#include <libavutil/motion_vector.h>
-
 local void
 decoder_publish_frame (InspectorPlayback *playback, FrameQueueFrame *frame,
                        s64 frame_number, bool to_history)
 {
-  AVFrameSideData *side_data;
+  AVFrameSideData *side_data, *compression_side_data;
   AVMotionVector *motion_vectors;
+  Dav1dCompressionData compression_header;
+  const Dav1dCompressionBlock *blocks;
   u64 motion_vector_count_u64;
-  s32 motion_vector_count;
+  s32 motion_vector_count, block_count;
 
   video_record_frame_timestamp (playback->video, frame_number);
   frame_queue_set_frame_number (&playback->decoded_frames, frame,
@@ -33,6 +36,39 @@ decoder_publish_frame (InspectorPlayback *playback, FrameQueueFrame *frame,
   motion_vector_count = (s32)motion_vector_count_u64;
   frame_queue_copy_motion_vectors (&playback->decoded_frames, frame,
                                    motion_vectors, motion_vector_count);
+
+  blocks = NULL;
+  block_count = 0;
+  compression_side_data = av_frame_get_side_data (
+      playback->video->frame, AV_FRAME_DATA_AV1_COMPRESSION);
+  if (compression_side_data != NULL
+      && compression_side_data->size >= sizeof (compression_header))
+    {
+      memcpy (&compression_header, compression_side_data->data,
+              sizeof (compression_header));
+      if (compression_header.version == DAV1D_COMPRESSION_DATA_VERSION
+          && compression_header.total_size <= compression_side_data->size
+          && compression_header.total_size >= sizeof (compression_header)
+          && compression_header.n_blocks <= INT32_MAX
+          && (compression_header.n_blocks == 0
+              || (compression_header.blocks_offset >= sizeof (compression_header)
+                  && compression_header.blocks_offset
+                         <= compression_header.total_size
+                  && (u64)compression_header.n_blocks
+                         <= (compression_header.total_size
+                             - compression_header.blocks_offset)
+                                / sizeof (*blocks))))
+        {
+          block_count = (s32)compression_header.n_blocks;
+          if (block_count > 0)
+            blocks = (const Dav1dCompressionBlock *)(
+                compression_side_data->data + compression_header.blocks_offset);
+        }
+    }
+  frame_queue_copy_block_rectangles (
+      &playback->decoded_frames, frame,
+      block_count > 0 ? &blocks[0].x : NULL, block_count,
+      sizeof (Dav1dCompressionBlock));
   if (to_history)
     frame_queue_publish_history (&playback->decoded_frames, *frame);
   else
@@ -483,7 +519,9 @@ systems_thread (void *arg)
       platform_mutex_lock (&playback->state_mutex);
       operations_on_frame_decoded (playback->render_target,
                                    frame.motion_vectors,
-                                   frame.motion_vector_count);
+                                   frame.motion_vector_count,
+                                   frame.blocks, frame.block_count,
+                                   frame.frame_number);
       platform_mutex_unlock (&playback->state_mutex);
       frame_info = (FrameInfo){
         frame.frame_number,
