@@ -76,7 +76,7 @@ local void operations_draw_inspected_blocks (
     RendererPlex *renderer, bool inspection_open,
     const OperationsBlockRect *blocks, s32 block_count, bool emphasize,
     s32 crop_x, s32 crop_y, s32 crop_w, s32 crop_h, s32 view_h);
-local bool operations_track_block (s32 pane, s64 frame_number,
+local void operations_track_block (s32 pane, s64 frame_number,
                                    const AVMotionVector *motion_vectors,
                                    s32 motion_vector_count,
                                    const FrameQueueBlockRect *blocks,
@@ -409,7 +409,7 @@ operations_follow_inspected_block (s32 pane, const AVMotionVector *block)
     }
 }
 
-local bool
+local void
 operations_track_block (s32 pane, s64 frame_number,
                         const AVMotionVector *motion_vectors,
                         s32 motion_vector_count,
@@ -430,18 +430,18 @@ operations_track_block (s32 pane, s64 frame_number,
 
   if (!block_inspection_open || !inspected_block_tracking
       || pane != inspection_pane)
-    return false;
+    return;
   if (frame_number <= tracked_frame_number)
     {
       if (frame_number < tracked_frame_number)
         tracked_frame_number = frame_number;
-      return false;
+      return;
     }
 
   if (frame_number != tracked_frame_number + 1)
     {
       inspected_block_tracking = false;
-      return false;
+      return;
     }
 
   old_area = (s64)tracked_block.w * tracked_block.h;
@@ -485,17 +485,20 @@ operations_track_block (s32 pane, s64 frame_number,
           if (overlap == 0)
             continue;
 
-          duplicate = false;
-          for (j = 0; j < candidate_count; ++j)
-            if (candidates[j].dst_x == mv->dst_x
-                && candidates[j].dst_y == mv->dst_y
-                && candidates[j].w == mv->w && candidates[j].h == mv->h)
-              {
-                duplicate = true;
-                break;
-              }
-          if (duplicate)
-            continue;
+          if (pass == 0)
+            {
+              duplicate = false;
+              for (j = 0; j < candidate_count; ++j)
+                if (candidates[j].dst_x == mv->dst_x
+                    && candidates[j].dst_y == mv->dst_y
+                    && candidates[j].w == mv->w && candidates[j].h == mv->h)
+                  {
+                    duplicate = true;
+                    break;
+                  }
+              if (duplicate)
+                continue;
+            }
 
           if (candidate_count == OPERATIONS_MAX_INSPECTED_BLOCKS)
             continue;
@@ -520,7 +523,7 @@ operations_track_block (s32 pane, s64 frame_number,
   if (candidate_count == 0)
     {
       tracked_frame_number = frame_number;
-      return false;
+      return;
     }
 
   changed = false;
@@ -584,7 +587,6 @@ operations_track_block (s32 pane, s64 frame_number,
       timeline_pause ();
       needs_paused_redraw = true;
     }
-  return changed;
 }
 
 void

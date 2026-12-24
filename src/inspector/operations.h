@@ -26,10 +26,7 @@ enum
   OPERATIONS_BLOCK_CHANGE_MERGE
 };
 
-typedef struct
-{
-  s32 x, y, w, h;
-} OperationsBlockRect;
+typedef FrameQueueBlockRect OperationsBlockRect;
 
 typedef struct
 {

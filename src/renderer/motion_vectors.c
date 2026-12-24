@@ -10,7 +10,7 @@ typedef struct
 {
   const AVMotionVector *mvs;
   RendererPlex *frame_renderer;
-  s32 count, crop_x, crop_y, crop_w, crop_h;
+  s32 count, crop_x, crop_y;
   f32 scale_x, scale_y, max_display_length;
   s32 thickness, arrow_margin;
   bool temporal_coherence_enabled;
@@ -26,7 +26,8 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
   s32 center_x, center_y, start_x, start_y, display_end_y, block_top,
       block_bottom;
   s32 arrow_min_y, arrow_max_y, end_x, end_y;
-  f32 dx, dy, raw_len, normalized, motion_factor, display_len, scale;
+  f32 dx, dy, raw_len, display_raw_len, normalized, motion_factor, display_len,
+      scale;
   f32 source_dx, source_dy;
   u32 block_color, arrow_color;
   bool block_intersects, arrow_intersects;
@@ -95,8 +96,9 @@ process_motion_vector (const AVMotionVector *mv, RendererPlex *renderer,
   if (raw_len == 0.0f)
     return;
 
-  display_len = MIN (hypot_f32 (dx, dy), context->max_display_length);
-  scale = display_len / hypot_f32 (dx, dy);
+  display_raw_len = hypot_f32 (dx, dy);
+  display_len = MIN (display_raw_len, context->max_display_length);
+  scale = display_len / display_raw_len;
   end_x = start_x + (s32)roundf (dx * scale);
   end_y = start_y + (s32)roundf (dy * scale);
   draw_arrow_t (start_x, start_y, end_x, end_y, context->thickness,
@@ -145,8 +147,6 @@ renderer_draw_motion_vectors (const AVMotionVector *motion_vectors, s32 count,
   context.count = count;
   context.crop_x = crop_x;
   context.crop_y = crop_y;
-  context.crop_w = crop_w;
-  context.crop_h = crop_h;
   context.scale_x = (f32)renderer->w / crop_w;
   context.scale_y = (f32)view_h / crop_h;
   display_size = MIN (renderer->w, view_h);
