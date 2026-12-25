@@ -26,7 +26,7 @@ renderer_fill_rectangle (u32 *pixels, s32 stride, s32 width, s32 height,
     }
 }
 
-local void
+local void VECTORCALL
 renderer_triangle_row_scalar (u32 *pixels, s32 count, u32 color,
                               s32 edge_value_0, s32 edge_value_1,
                               s32 edge_value_2, s32 edge_step_x_0,

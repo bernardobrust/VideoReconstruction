@@ -78,8 +78,8 @@ renderer_blend_row_sse2 (u32 *pixels, s32 count, u32 color)
     pixels[x] = blend_rgba_pixel (color, pixels[x]);
 }
 
-void
-renderer_triangle_row_sse2 (u32 *pixels, s32 count, u32 color,
+void VECTORCALL
+renderer_triangle_row_sse2 (u32 *RESTRICT pixels, s32 count, u32 color,
                             s32 edge_value_0, s32 edge_value_1,
                             s32 edge_value_2, s32 edge_step_x_0,
                             s32 edge_step_x_1, s32 edge_step_x_2,

@@ -9,8 +9,23 @@
 
 #pragma once
 
+#include <stdalign.h>
 #include <stdbool.h>
 #include <stdint.h>
+
+#if defined(_MSC_VER)
+#define RESTRICT __restrict
+#define VECTORCALL __vectorcall
+#define CONST_FN
+#elif defined(__GNUC__) || defined(__clang__)
+#define RESTRICT restrict
+#define VECTORCALL
+#define CONST_FN __attribute__ ((const))
+#else
+#define RESTRICT restrict
+#define VECTORCALL
+#define CONST_FN
+#endif
 
 #if defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)               \
     || defined(__SSE2__)

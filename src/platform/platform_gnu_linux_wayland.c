@@ -117,7 +117,7 @@ typedef struct
   s32 mouse_x;
   s32 mouse_y;
 
-  _Alignas (16) byte read_buf[8192];
+  alignas (64) byte read_buf[8192];
   u64 read_buf_len;
 } InternalState;
 

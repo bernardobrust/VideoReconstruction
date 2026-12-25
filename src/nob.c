@@ -208,7 +208,7 @@ compile_renderer_avx2 (bool use_msvc, const byte *mode)
   if (use_msvc)
     {
       nob_cmd_append (&cmd, "cl", "/nologo", "/std:c11", "/c", "/arch:AVX2",
-                      "/Iplatform", "/Ids", "/Irenderer");
+                      "/fp:fast", "/Iplatform", "/Ids", "/Irenderer");
 
       if (str_eq (mode, "debug"))
         nob_cmd_append (&cmd, "/W4", "/external:W0", "/Zi", "/Od");
@@ -220,7 +220,9 @@ compile_renderer_avx2 (bool use_msvc, const byte *mode)
     }
   else
     {
-      nob_cmd_append (&cmd, "gcc", "--std=c11", "-mavx2", "-c", "-Iplatform",
+      nob_cmd_append (&cmd, "gcc", "--std=c11", "-mavx2", "-c",
+                      "-ffinite-math-only", "-fno-trapping-math",
+                      "-fno-math-errno", "-fstrict-aliasing", "-Iplatform",
                       "-Ids", "-Irenderer");
 
       if (str_eq (mode, "debug"))
@@ -516,7 +518,7 @@ main (s32 argc, byte **argv)
   // Compiler options
   if (use_msvc)
     {
-      nob_cmd_append (&compile_cmd, "/nologo", "/std:c11", "/MP",
+      nob_cmd_append (&compile_cmd, "/nologo", "/std:c11", "/MP", "/fp:fast",
                       "/Fo:" BUILD_DIR);
 
       if (str_eq (*mode, "debug"))
@@ -533,7 +535,9 @@ main (s32 argc, byte **argv)
     }
   else
     {
-      nob_cmd_append (&compile_cmd, "--std=c11");
+      nob_cmd_append (&compile_cmd, "--std=c11", "-ffinite-math-only",
+                      "-fno-trapping-math", "-fno-math-errno",
+                      "-fstrict-aliasing");
 
       if (is_windows_platform (*platform))
         nob_cmd_append (&compile_cmd, "-static");
