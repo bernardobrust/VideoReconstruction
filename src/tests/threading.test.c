@@ -463,6 +463,82 @@ frame_queue_test_shared_cache_multiple_readers (void)
   retrieve_results ();
 }
 
+local void
+frame_queue_test_compression_data (void)
+{
+  start_test_suite ("Frame queue: compression blocks and transforms");
+
+  Arena arena = { 0 };
+  FrameQueue queue;
+  FrameQueueFrame frame, read_frame;
+  Dav1dCompressionData header = { 0 };
+  Dav1dCompressionBlock block = { 0 };
+  Dav1dCompressionTransform transform = { 0 };
+  enum
+  {
+    PAYLOAD_SIZE = sizeof (Dav1dCompressionData)
+        + sizeof (Dav1dCompressionBlock) + sizeof (Dav1dCompressionTransform)
+  };
+  union
+  {
+    u64 alignment;
+    u8 bytes[PAYLOAD_SIZE];
+  } payload = { 0 };
+
+  arena_init (&arena, 64 * 1024);
+  frame_queue_init (&queue, &arena, 1, 1, 1);
+  assert_true (frame_queue_acquire_write (&queue, &frame));
+
+  block.x = 20;
+  block.y = 30;
+  block.w = 16;
+  block.h = 8;
+  block.flags = DAV1D_COMPRESSION_BLOCK_INTRA;
+  block.prediction_mode[0] = DAV1D_COMPRESSION_INTRA_PAETH;
+  block.prediction_mode[1] = DAV1D_COMPRESSION_INTRA_CFL_OR_FILTER;
+  block.partition = DAV1D_COMPRESSION_PARTITION_SPLIT;
+  block.partition_level = 2;
+  transform.x = 20;
+  transform.y = 30;
+  transform.w = 8;
+  transform.h = 8;
+  transform.plane = 0;
+  transform.type = DAV1D_COMPRESSION_TX_ADST_DCT;
+
+  header.version = DAV1D_COMPRESSION_DATA_VERSION;
+  header.blocks_offset = sizeof (header);
+  header.n_blocks = 1;
+  header.transforms_offset = header.blocks_offset + sizeof (block);
+  header.n_transforms = 1;
+  header.total_size = header.transforms_offset + sizeof (transform);
+  memcpy (payload.bytes, &header, sizeof (header));
+  memcpy (payload.bytes + header.blocks_offset, &block, sizeof (block));
+  memcpy (payload.bytes + header.transforms_offset, &transform,
+          sizeof (transform));
+
+  frame_queue_copy_compression_data (&queue, &frame, payload.bytes,
+                                     header.total_size);
+  frame_queue_set_frame_number (&queue, &frame, 0);
+  frame_queue_publish_history (&queue, frame);
+  assert_equal (0, frame_queue_history_find (&queue, 0, &read_frame));
+  assert_equal (1, read_frame.block_count);
+  assert_equal (1, read_frame.transform_count);
+  assert_equal (DAV1D_COMPRESSION_BLOCK_INTRA, read_frame.blocks[0].flags);
+  assert_equal (DAV1D_COMPRESSION_INTRA_PAETH,
+                read_frame.blocks[0].prediction_mode[0]);
+  assert_equal (DAV1D_COMPRESSION_INTRA_CFL_OR_FILTER,
+                read_frame.blocks[0].prediction_mode[1]);
+  assert_equal (DAV1D_COMPRESSION_PARTITION_SPLIT,
+                read_frame.blocks[0].partition);
+  assert_equal (DAV1D_COMPRESSION_TX_ADST_DCT, read_frame.transforms[0].type);
+  frame_queue_history_release (&queue, read_frame);
+
+  frame_queue_destroy (&queue);
+  arena_release (&arena);
+
+  retrieve_results ();
+}
+
 void
 threading_all_tests (void)
 {
@@ -478,6 +554,7 @@ threading_all_tests (void)
   frame_queue_test_shared_cache ();
   frame_queue_test_shared_cache_transition ();
   frame_queue_test_shared_cache_multiple_readers ();
+  frame_queue_test_compression_data ();
   renderer_pool_test ();
 
   end_group ();

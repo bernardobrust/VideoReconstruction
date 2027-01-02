@@ -174,6 +174,13 @@ split_decoder_worker (void *arg)
                       frame_queue_copy_motion_vectors (
                           &playback->decoded_frames, &frame, motion_vectors,
                           (s32)motion_vector_count);
+                      side_data = av_frame_get_side_data (
+                          decoder->video->frame,
+                          AV_FRAME_DATA_AV1_COMPRESSION);
+                      frame_queue_copy_compression_data (
+                          &playback->decoded_frames, &frame,
+                          side_data != NULL ? side_data->data : NULL,
+                          side_data != NULL ? side_data->size : 0);
                       frame_queue_publish_history (&playback->decoded_frames,
                                                    frame);
                       result = 0;
@@ -708,10 +715,10 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
     }
 
   platform_mutex_lock (&playback->state_mutex);
-  operations_track_inspected_block (pane, frame.frame_number,
-                                    frame.motion_vectors,
-                                    frame.motion_vector_count, frame.blocks,
-                                    frame.block_count);
+  operations_track_inspected_block (
+      pane, frame.frame_number, frame.motion_vectors,
+      frame.motion_vector_count, frame.blocks, frame.block_count,
+      frame.transforms, frame.transform_count);
   operations_get_render_state (&render_state, pane);
   platform_mutex_unlock (&playback->state_mutex);
 
@@ -724,8 +731,8 @@ playback_split_render_frame (InspectorPlayback *playback, s32 pane,
 
   operations_render_frame (
       frame.renderer, frame.motion_vectors, frame.motion_vector_count,
-      playback->split_render_targets[pane], &playback->renderer_pool,
-      &render_state, &frame_info);
+      frame.blocks, frame.block_count, playback->split_render_targets[pane],
+      &playback->renderer_pool, &render_state, &frame_info);
 
   platform_mutex_lock (&playback->state_mutex);
 

@@ -116,12 +116,14 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
   FrameQueueFrame frame = { 0 };
   const AVMotionVector *mv;
   const AVMotionVector *motion_vectors;
+  const FrameQueueBlockRect *blocks;
   AVMotionVector selected_block;
   u64 area, smallest_area;
   s64 source_x, source_y, center_x, center_y, selected_frame_number;
   s32 i, selected, zoom_w, zoom_h, max_x, max_y, video_height, pane_x, pane_w,
       motion_vector_count;
-  bool was_open, same_inspection_pane, frame_acquired;
+  bool was_open, same_inspection_pane, frame_acquired,
+      selected_from_motion_vectors;
 
   if (current_renderer == NULL || playback == NULL || pane < 0 || pane > 1)
     return false;
@@ -139,7 +141,7 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
                : current_renderer->w;
   if (pane_w <= 0 || mouse_x < pane_x || mouse_x >= pane_x + pane_w
       || mouse_y < 0 || mouse_y >= current_renderer->h
-      || !show_data_overlay[pane])
+      || data_view[pane] == INSPECTOR_DATA_COLOR)
     return false;
 
   video_height = was_open && pane == inspection_pane
@@ -168,14 +170,17 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
       selected_frame_number = frame_number;
       motion_vectors = frame.motion_vectors;
       motion_vector_count = frame.motion_vector_count;
+      blocks = frame.blocks;
     }
   else
     {
       motion_vectors = current_motion_vectors;
       motion_vector_count = current_motion_vector_count;
+      blocks = current_compression_blocks;
     }
 
   selected = -1;
+  selected_from_motion_vectors = true;
   smallest_area = UINT64_MAX;
 
   for (i = 0; i < motion_vector_count; ++i)
@@ -194,6 +199,29 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
         }
     }
 
+  if (selected < 0 && data_view[pane] == INSPECTOR_DATA_INTRA_PREDICTION)
+    {
+      selected_from_motion_vectors = false;
+      for (i = 0; i < (frame_acquired ? frame.block_count
+                                      : current_compression_block_count);
+           ++i)
+        {
+          if ((blocks[i].flags & DAV1D_COMPRESSION_BLOCK_INTRA) == 0
+              || source_x < blocks[i].x
+              || source_x >= (s64)blocks[i].x + blocks[i].w
+              || source_y < blocks[i].y
+              || source_y >= (s64)blocks[i].y + blocks[i].h)
+            continue;
+
+          area = (u64)blocks[i].w * blocks[i].h;
+          if (area < smallest_area)
+            {
+              selected = i;
+              smallest_area = area;
+            }
+        }
+    }
+
   if (selected < 0)
     {
       if (frame_acquired)
@@ -203,21 +231,39 @@ zoom_select_block (InspectorPlayback *playback, s32 pane, s32 mouse_x,
     }
 
   assert (zoom_stack[pane].len > 0);
-  selected_block = motion_vectors[selected];
+  if (selected_from_motion_vectors)
+    selected_block = motion_vectors[selected];
+  else
+    {
+      selected_block = (AVMotionVector){ 0 };
+      selected_block.dst_x = (s16)blocks[selected].x;
+      selected_block.dst_y = (s16)blocks[selected].y;
+      selected_block.src_x = selected_block.dst_x;
+      selected_block.src_y = selected_block.dst_y;
+      selected_block.w = (u8)blocks[selected].w;
+      selected_block.h = (u8)blocks[selected].h;
+    }
+  inspected_block = selected_block;
+  if (frame_acquired)
+    operations_select_inspected_block_details (frame.blocks, frame.block_count,
+                                               frame.transforms,
+                                               frame.transform_count);
+  else
+    operations_select_inspected_block_details (
+        current_compression_blocks, current_compression_block_count,
+        current_transforms, current_transform_count);
   if (frame_acquired)
     frame_queue_history_release (&playback->decoded_frames, frame);
 
   base_zoom = zoom;
   if (!was_open || pane != inspection_pane)
     inspection_pane = pane;
-  inspected_block = selected_block;
   tracked_block = selected_block;
   tracked_frame_number = selected_frame_number;
-  inspected_block_tracking = true;
-  inspected_blocks[0] = (OperationsBlockRect){
-    selected_block.dst_x, selected_block.dst_y, selected_block.w,
-    selected_block.h
-  };
+  inspected_block_tracking = selected_from_motion_vectors;
+  inspected_blocks[0]
+      = (OperationsBlockRect){ selected_block.dst_x, selected_block.dst_y,
+                               selected_block.w, selected_block.h };
   inspected_block_count = 1;
   inspected_block_change = OPERATIONS_BLOCK_CHANGE_NONE;
   inspected_changed_block_count = 0;

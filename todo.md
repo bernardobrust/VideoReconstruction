@@ -86,8 +86,8 @@ Should we test the rendering primitives?
 - [x] Draw rotated rectangle (with angle and with orientation)
 - [x] Draw arrow
 - [x] Framerate stability on video framerate
-- [ ] UI
-- [ ] UI fixed framerate (right now we synchronize to the video's frame rate)
+- [x] UI
+- [x] UI fixed framerate (right now we synchronize to the video's frame rate)
 - [x] Draw text (baked font into a `.h` file)
 - [x] Draw frame of a video
 - [x] Draw transparent rectangle on top of frame (and arrow)

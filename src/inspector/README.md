@@ -16,7 +16,8 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **Left / Right:** Pause and step backward or forward one frame
 - **Down / Up:** Decrease or increase playback speed
 - **F:** Toggle fullscreen
-- **T:** Toggle the data overlay
+- **T:** Cycle the data view: motion vectors, intra prediction, Y, U, V, and original color
+- **Command palette → Data View:** Cycle the selected pane's visualization mode
 - **Command palette → Temporal Coherence:** Normalize motion-vector arrows to point toward the future reference (on by default)
 - **S:** Toggle split screen
 - **1, 2 or left click:** Select pane
@@ -25,10 +26,12 @@ The inspector reads `inspector.conf` from the current working directory. Its set
 - **R:** Go back to beggining of the video
 - **Mouse wheel:** Zoom in or out around the cursor
 - **Right Mouse Button:** Drag to pan the current zoom
-- **Left click on a motion-vector block:** Pause and open block inspection; the inspector follows it across frames and pauses to report and highlight a detected split or merge. Click another visible block to switch selection, or click the pane's `x` to close it
+- **Left click on a visible block:** Open block inspection with prediction mode, partition, reference slots and offsets, and transform details. Motion-vector selections follow across frames and pause to report and highlight a detected split or merge. Click another visible block to switch selection, or click the pane's `x` to close it
 - **Ctrl + P:** Open the command palette and pause playback
 
-In the command palette, use the arrow keys to select a command, **Enter** to run it, and **Esc** or **Ctrl + P** to close the palette. **Jump to Frame** accepts a zero-based frame number from the number row or numeric keypad, **Enter** to jump, or **Esc** to cancel.
+The command palette refreshes at 30 fps independently of video playback. Use the arrow keys to select a command, **Enter** to run it, and **Esc** or **Ctrl + P** to close the palette. **Jump to Frame** accepts a zero-based frame number from the number row or numeric keypad, **Enter** to jump, or **Esc** to cancel.
+
+The Y, U, and V views show grayscale channels derived from the displayed RGB frame. Intra prediction colors intra blocks by luma prediction mode. Selected-block details include luma/chroma modes, partition, reference slots and temporal offsets, and the luma transform when one is present.
 
 | Command | Shortcut |
 | --- | --- |
@@ -37,7 +40,7 @@ In the command palette, use the arrow keys to select a command, **Enter** to run
 | Toggle split screen | S |
 | Mirror panes | M |
 | Align panes | A |
-| Toggle motion vectors | T |
+| Cycle data view | T |
 | Toggle temporal coherence | Command palette |
 | Toggle fullscreen | F |
 | Increase playback speed | Up |

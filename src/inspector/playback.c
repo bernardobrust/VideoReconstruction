@@ -3,7 +3,6 @@
 #include <assert.h>
 #include <string.h>
 
-#include <dav1d/compression_data.h>
 #include <libavutil/frame.h>
 #include <libavutil/motion_vector.h>
 
@@ -16,12 +15,10 @@ local void
 decoder_publish_frame (InspectorPlayback *playback, FrameQueueFrame *frame,
                        s64 frame_number, bool to_history)
 {
-  AVFrameSideData *side_data, *compression_side_data;
+  AVFrameSideData *side_data;
   AVMotionVector *motion_vectors;
-  Dav1dCompressionData compression_header;
-  const Dav1dCompressionBlock *blocks;
   u64 motion_vector_count_u64;
-  s32 motion_vector_count, block_count;
+  s32 motion_vector_count;
 
   video_record_frame_timestamp (playback->video, frame_number);
   frame_queue_set_frame_number (&playback->decoded_frames, frame,
@@ -37,38 +34,12 @@ decoder_publish_frame (InspectorPlayback *playback, FrameQueueFrame *frame,
   frame_queue_copy_motion_vectors (&playback->decoded_frames, frame,
                                    motion_vectors, motion_vector_count);
 
-  blocks = NULL;
-  block_count = 0;
-  compression_side_data = av_frame_get_side_data (
-      playback->video->frame, AV_FRAME_DATA_AV1_COMPRESSION);
-  if (compression_side_data != NULL
-      && compression_side_data->size >= sizeof (compression_header))
-    {
-      memcpy (&compression_header, compression_side_data->data,
-              sizeof (compression_header));
-      if (compression_header.version == DAV1D_COMPRESSION_DATA_VERSION
-          && compression_header.total_size <= compression_side_data->size
-          && compression_header.total_size >= sizeof (compression_header)
-          && compression_header.n_blocks <= INT32_MAX
-          && (compression_header.n_blocks == 0
-              || (compression_header.blocks_offset >= sizeof (compression_header)
-                  && compression_header.blocks_offset
-                         <= compression_header.total_size
-                  && (u64)compression_header.n_blocks
-                         <= (compression_header.total_size
-                             - compression_header.blocks_offset)
-                                / sizeof (*blocks))))
-        {
-          block_count = (s32)compression_header.n_blocks;
-          if (block_count > 0)
-            blocks = (const Dav1dCompressionBlock *)(
-                compression_side_data->data + compression_header.blocks_offset);
-        }
-    }
-  frame_queue_copy_block_rectangles (
-      &playback->decoded_frames, frame,
-      block_count > 0 ? &blocks[0].x : NULL, block_count,
-      sizeof (Dav1dCompressionBlock));
+  side_data = av_frame_get_side_data (playback->video->frame,
+                                      AV_FRAME_DATA_AV1_COMPRESSION);
+  frame_queue_copy_compression_data (&playback->decoded_frames, frame,
+                                     side_data != NULL ? side_data->data
+                                                       : NULL,
+                                     side_data != NULL ? side_data->size : 0);
   if (to_history)
     frame_queue_publish_history (&playback->decoded_frames, *frame);
   else
@@ -517,11 +488,10 @@ systems_thread (void *arg)
 
       // Protect the shared frame snapshot from input and paused redraws
       platform_mutex_lock (&playback->state_mutex);
-      operations_on_frame_decoded (playback->render_target,
-                                   frame.motion_vectors,
-                                   frame.motion_vector_count,
-                                   frame.blocks, frame.block_count,
-                                   frame.frame_number);
+      operations_on_frame_decoded (
+          playback->render_target, frame.motion_vectors,
+          frame.motion_vector_count, frame.blocks, frame.block_count,
+          frame.transforms, frame.transform_count, frame.frame_number);
       platform_mutex_unlock (&playback->state_mutex);
       frame_info = (FrameInfo){
         frame.frame_number,
@@ -587,6 +557,7 @@ inspector_playback_init (InspectorPlayback *playback, Arena *arena,
   playback->split_decoder_threads = MAX (1, video->codec->thread_count);
   playback->display = display;
   playback->frame_duration_ms = frame_duration_ms;
+  playback->next_ui_refresh_time = platform_get_time ();
   playback->result = 0;
   playback->seek_frame_request = -1;
   playback->current_frame_number = -1;
@@ -729,18 +700,22 @@ inspector_playback_update (InspectorPlayback *playback,
 {
   assert (playback != NULL && platform_state != NULL);
 
-  bool running, redraw_requested, frame_presented, palette_redraw;
+  bool running, redraw_requested, palette_tick;
+  f64 now;
 
   platform_mutex_lock (&playback->state_mutex);
 
-  frame_presented = false;
-  if (playback->frame_ready)
+  now = platform_get_time ();
+  palette_tick = commands_is_open () && now >= playback->next_ui_refresh_time;
+  if (palette_tick)
+    playback->next_ui_refresh_time = now + 1.0 / 30.0;
+
+  if (playback->frame_ready && (!commands_is_open () || palette_tick))
     {
       // platform_present reads the shared display buffer synchronously.
       // Holding state_mutex prevents publication from replacing its pixels
       renderer_present (platform_state, playback->display);
       playback->frame_ready = false;
-      frame_presented = true;
     }
 
   if (playback->has_frame && !playback->frame_ready
@@ -767,7 +742,7 @@ inspector_playback_update (InspectorPlayback *playback,
               platform_condition_broadcast (&playback->state_changed);
             }
         }
-      else
+      else if (!commands_is_open ())
         {
           // Reuse the last decoded image to refresh zoom/selection UI even
           // when the decoder has not produced another frame yet
@@ -777,9 +752,9 @@ inspector_playback_update (InspectorPlayback *playback,
 
   if (commands_is_open ())
     {
-      palette_redraw = commands_take_redraw_request ();
-      if (frame_presented || palette_redraw)
+      if (palette_tick)
         {
+          commands_take_redraw_request ();
           commands_draw (playback->display, &playback->renderer_pool);
           renderer_present (platform_state, playback->display);
         }

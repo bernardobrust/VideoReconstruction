@@ -645,6 +645,12 @@ main (s32 argc, byte **argv)
                     "-Irenderer", "-Iinput", "-Idecode", "-Iinspector",
                     "-Iexport", "-Ilib/gnu_linux/include");
 
+  // Frame-queue tests include the compression-data structures without linking
+  // the decoder libraries
+  if (str_eq (*target, "tests") && is_windows_platform (*platform))
+    nob_cmd_append (&compile_cmd, use_msvc ? "/Ilib/windows/include"
+                                           : "-Ilib/windows/include");
+
   // Unit tests skip the codec libraries but still need platform libraries.
   if (!str_eq (*target, "tests") && is_windows_platform (*platform))
     {

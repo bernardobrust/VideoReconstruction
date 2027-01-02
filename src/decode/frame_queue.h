@@ -3,12 +3,19 @@
 #include "arena.h"
 #include "renderer.h"
 #include "thread.h"
+#include <dav1d/compression_data.h>
 #include <libavutil/motion_vector.h>
 
 typedef struct
 {
   u16 x, y, w, h;
+  u8 flags, prediction_mode[2], partition, partition_level;
+  s8 reference[2];
+  s16 temporal_offset[2];
+  u8 reference_slot[2], n_references;
 } FrameQueueBlockRect;
+
+typedef Dav1dCompressionTransform FrameQueueTransform;
 
 typedef struct
 {
@@ -21,6 +28,8 @@ typedef struct
   s32 *motion_vector_counts, *motion_vector_capacities;
   FrameQueueBlockRect **blocks;
   s32 *block_counts, *block_capacities;
+  FrameQueueTransform **transforms;
+  s32 *transform_counts, *transform_capacities;
   s64 *frame_numbers;
   s32 capacity, ready_head, ready_count, history_head, history_count,
       history_cursor, history_capacity, future_capacity, w, h, terminal_result;
@@ -38,6 +47,8 @@ typedef struct
   s32 motion_vector_count;
   FrameQueueBlockRect *blocks;
   s32 block_count;
+  FrameQueueTransform *transforms;
+  s32 transform_count;
   s64 frame_number;
   u64 generation;
   bool was_taken, from_history;
@@ -58,11 +69,10 @@ void frame_queue_copy_motion_vectors (FrameQueue *queue,
                                       FrameQueueFrame *frame,
                                       const AVMotionVector *motion_vectors,
                                       s32 count);
-// Copy x/y/w/h from records whose first four u16 fields are block geometry
-void frame_queue_copy_block_rectangles (FrameQueue *queue,
-                                        FrameQueueFrame *frame,
-                                        const u16 *block_records, s32 count,
-                                        u32 record_stride);
+// Copy compact block and transform details needed by inspector views
+void frame_queue_copy_compression_data (FrameQueue *queue,
+                                        FrameQueueFrame *frame, const u8 *data,
+                                        u64 size);
 void frame_queue_publish (FrameQueue *queue, FrameQueueFrame frame);
 void frame_queue_publish_history (FrameQueue *queue, FrameQueueFrame frame);
 void frame_queue_set_frame_number (FrameQueue *queue, FrameQueueFrame *frame,

@@ -36,7 +36,7 @@ typedef struct InspectorPlayback
   PlatformCondition state_changed;
 
   // Playback timing, seek/step requests, and current frame status
-  f64 frame_duration_ms;
+  f64 frame_duration_ms, next_ui_refresh_time;
   s32 result, frame_step_request, split_decoder_threads;
   s64 seek_frame_request, current_frame_number;
   bool seek_in_progress, seek_frame_ready;

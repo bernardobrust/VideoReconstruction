@@ -21,8 +21,8 @@ frame_queue_memory_required (s32 w, s32 h, s32 capacity)
              + (u64)capacity * sizeof (s32)
              + (u64)capacity * sizeof (AVMotionVector *)
              + (u64)capacity * sizeof (FrameQueueBlockRect *)
-             + (u64)capacity * sizeof (s64)
-             + (u64)capacity * sizeof (s32) * 4;
+             + (u64)capacity * sizeof (FrameQueueTransform *)
+             + (u64)capacity * sizeof (s64) + (u64)capacity * sizeof (s32) * 6;
   frame_bytes = (u64)w * (u64)h * sizeof (u32);
 
   assert (metadata <= UINT64_MAX
@@ -42,10 +42,10 @@ frame_queue_capacity_for_bytes (s32 w, s32 h, u64 byte_budget)
   s32 capacity;
 
   per_frame = (u64)w * (u64)h * sizeof (u32);
-  overhead_per_frame = sizeof (RendererPlex) + sizeof (s32) * 5
-                       + sizeof (bool) * 2 + sizeof (AVMotionVector *)
-                       + sizeof (FrameQueueBlockRect *) + sizeof (s32) * 2
-                       + sizeof (s64);
+  overhead_per_frame
+      = sizeof (RendererPlex) + sizeof (s32) * 5 + sizeof (bool) * 2
+        + sizeof (AVMotionVector *) + sizeof (FrameQueueBlockRect *)
+        + sizeof (FrameQueueTransform *) + sizeof (s32) * 4 + sizeof (s64);
 
   if (byte_budget <= 256 || per_frame > UINT64_MAX - overhead_per_frame)
     return 1;
@@ -104,6 +104,9 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
                      _Alignof (AVMotionVector *));
   queue->blocks = arena_alloc (arena, (u64)capacity * sizeof (*queue->blocks),
                                _Alignof (FrameQueueBlockRect *));
+  queue->transforms
+      = arena_alloc (arena, (u64)capacity * sizeof (*queue->transforms),
+                     _Alignof (FrameQueueTransform *));
   queue->frame_numbers = arena_alloc (
       arena, (u64)capacity * sizeof (*queue->frame_numbers), _Alignof (s64));
   queue->motion_vector_counts = arena_alloc (
@@ -112,11 +115,16 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   queue->motion_vector_capacities = arena_alloc (
       arena, (u64)capacity * sizeof (*queue->motion_vector_capacities),
       _Alignof (s32));
-  queue->block_counts = arena_alloc (arena,
-                                     (u64)capacity * sizeof (*queue->block_counts),
-                                     _Alignof (s32));
-  queue->block_capacities = arena_alloc (
-      arena, (u64)capacity * sizeof (*queue->block_capacities),
+  queue->block_counts = arena_alloc (
+      arena, (u64)capacity * sizeof (*queue->block_counts), _Alignof (s32));
+  queue->block_capacities
+      = arena_alloc (arena, (u64)capacity * sizeof (*queue->block_capacities),
+                     _Alignof (s32));
+  queue->transform_counts
+      = arena_alloc (arena, (u64)capacity * sizeof (*queue->transform_counts),
+                     _Alignof (s32));
+  queue->transform_capacities = arena_alloc (
+      arena, (u64)capacity * sizeof (*queue->transform_capacities),
       _Alignof (s32));
 
   assert (queue->frames != NULL && queue->ready_indices != NULL
@@ -125,7 +133,9 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
           && queue->motion_vectors != NULL && queue->frame_numbers != NULL
           && queue->motion_vector_counts != NULL
           && queue->motion_vector_capacities != NULL && queue->blocks != NULL
-          && queue->block_counts != NULL && queue->block_capacities != NULL);
+          && queue->transforms != NULL && queue->transform_counts != NULL
+          && queue->transform_capacities != NULL && queue->block_counts != NULL
+          && queue->block_capacities != NULL);
 
   memset (queue->occupied, 0, (u64)capacity * sizeof (*queue->occupied));
   memset (queue->history_pinned, 0,
@@ -139,7 +149,13 @@ frame_queue_init (FrameQueue *queue, Arena *arena, s32 w, s32 h, s32 capacity)
   memset (queue->motion_vector_capacities, 0,
           (u64)capacity * sizeof (*queue->motion_vector_capacities));
   memset (queue->blocks, 0, (u64)capacity * sizeof (*queue->blocks));
-  memset (queue->block_counts, 0, (u64)capacity * sizeof (*queue->block_counts));
+  memset (queue->transforms, 0, (u64)capacity * sizeof (*queue->transforms));
+  memset (queue->transform_counts, 0,
+          (u64)capacity * sizeof (*queue->transform_counts));
+  memset (queue->transform_capacities, 0,
+          (u64)capacity * sizeof (*queue->transform_capacities));
+  memset (queue->block_counts, 0,
+          (u64)capacity * sizeof (*queue->block_counts));
   memset (queue->block_capacities, 0,
           (u64)capacity * sizeof (*queue->block_capacities));
 
@@ -170,6 +186,7 @@ frame_queue_destroy (FrameQueue *queue)
     {
       free (queue->motion_vectors[i]);
       free (queue->blocks[i]);
+      free (queue->transforms[i]);
     }
 
   platform_condition_destroy (&queue->slot_available);
@@ -249,12 +266,15 @@ frame_queue_acquire_write_internal (FrameQueue *queue, FrameQueueFrame *frame,
               frame->motion_vector_count = 0;
               frame->blocks = queue->blocks[i];
               frame->block_count = 0;
+              frame->transforms = queue->transforms[i];
+              frame->transform_count = 0;
               frame->was_taken = false;
               frame->from_history = false;
               frame->frame_number = -1;
               frame->generation = queue->generation;
               queue->motion_vector_counts[i] = 0;
               queue->block_counts[i] = 0;
+              queue->transform_counts[i] = 0;
 
               platform_mutex_unlock (&queue->mutex);
               return true;
@@ -427,41 +447,97 @@ frame_queue_copy_motion_vectors (FrameQueue *queue, FrameQueueFrame *frame,
 }
 
 void
-frame_queue_copy_block_rectangles (FrameQueue *queue, FrameQueueFrame *frame,
-                                   const u16 *block_records, s32 count,
-                                   u32 record_stride)
+frame_queue_copy_compression_data (FrameQueue *queue, FrameQueueFrame *frame,
+                                   const u8 *data, u64 size)
 {
-  FrameQueueBlockRect *resized, *destination;
-  const u16 *source;
-  s32 i;
+  Dav1dCompressionData header;
+  const Dav1dCompressionBlock *blocks;
+  const Dav1dCompressionTransform *transforms;
+  FrameQueueBlockRect *resized_blocks;
+  FrameQueueTransform *resized_transforms;
+  s32 block_count, transform_count, i;
 
   assert (queue != NULL && frame != NULL && frame->index >= 0
-          && frame->index < queue->capacity && count >= 0
-          && (block_records != NULL || count == 0)
-          && (count == 0 || record_stride >= 4 * sizeof (u16)));
+          && frame->index < queue->capacity && (data != NULL || size == 0));
   assert (queue->occupied[frame->index]);
 
-  if (count > queue->block_capacities[frame->index])
+  block_count = 0;
+  transform_count = 0;
+  blocks = NULL;
+  transforms = NULL;
+  if (data != NULL && size >= sizeof (header))
     {
-      resized = realloc (queue->blocks[frame->index],
-                         (u64)count * sizeof (*resized));
-      assert (resized != NULL);
-      queue->blocks[frame->index] = resized;
-      queue->block_capacities[frame->index] = count;
+      memcpy (&header, data, sizeof (header));
+      if (header.version == DAV1D_COMPRESSION_DATA_VERSION
+          && header.total_size <= size && header.total_size >= sizeof (header)
+          && header.n_blocks <= INT32_MAX && header.n_transforms <= INT32_MAX
+          && (header.n_blocks == 0
+              || (header.blocks_offset >= sizeof (header)
+                  && header.blocks_offset <= header.total_size
+                  && (u64)header.n_blocks
+                         <= (header.total_size - header.blocks_offset)
+                                / sizeof (*blocks)))
+          && (header.n_transforms == 0
+              || (header.transforms_offset >= sizeof (header)
+                  && header.transforms_offset <= header.total_size
+                  && (u64)header.n_transforms
+                         <= (header.total_size - header.transforms_offset)
+                                / sizeof (*transforms))))
+        {
+          block_count = (s32)header.n_blocks;
+          transform_count = (s32)header.n_transforms;
+          if (block_count > 0)
+            blocks
+                = (const Dav1dCompressionBlock *)(data + header.blocks_offset);
+          if (transform_count > 0)
+            transforms = (const Dav1dCompressionTransform
+                              *)(data + header.transforms_offset);
+        }
     }
 
-  destination = queue->blocks[frame->index];
-  for (i = 0; i < count; ++i)
+  if (block_count > queue->block_capacities[frame->index])
     {
-      source = (const u16 *)((const byte *)block_records + i * record_stride);
-      destination[i] = (FrameQueueBlockRect){
-        source[0], source[1], source[2], source[3]
-      };
+      resized_blocks = realloc (queue->blocks[frame->index],
+                                (u64)block_count * sizeof (*resized_blocks));
+      assert (resized_blocks != NULL);
+      queue->blocks[frame->index] = resized_blocks;
+      queue->block_capacities[frame->index] = block_count;
     }
+  for (i = 0; i < block_count; ++i)
+    queue->blocks[frame->index][i] = (FrameQueueBlockRect){
+      blocks[i].x,
+      blocks[i].y,
+      blocks[i].w,
+      blocks[i].h,
+      blocks[i].flags,
+      { blocks[i].prediction_mode[0], blocks[i].prediction_mode[1] },
+      blocks[i].partition,
+      blocks[i].partition_level,
+      { blocks[i].reference[0], blocks[i].reference[1] },
+      { blocks[i].temporal_offset[0], blocks[i].temporal_offset[1] },
+      { blocks[i].reference_slot[0], blocks[i].reference_slot[1] },
+      blocks[i].n_references
+    };
 
-  queue->block_counts[frame->index] = count;
-  frame->blocks = destination;
-  frame->block_count = count;
+  if (transform_count > queue->transform_capacities[frame->index])
+    {
+      resized_transforms
+          = realloc (queue->transforms[frame->index],
+                     (u64)transform_count * sizeof (*resized_transforms));
+      assert (resized_transforms != NULL);
+      queue->transforms[frame->index] = resized_transforms;
+      queue->transform_capacities[frame->index] = transform_count;
+    }
+  if (transform_count > 0)
+    memcpy (queue->transforms[frame->index], transforms,
+            (u64)transform_count * sizeof (*transforms));
+
+  queue->block_counts[frame->index] = block_count;
+  queue->transform_counts[frame->index] = transform_count;
+  frame->blocks = queue->blocks[frame->index];
+  frame->block_count = block_count;
+  frame->transforms = queue->transforms[frame->index];
+  frame->transform_count = transform_count;
 }
 
 void
@@ -593,6 +669,8 @@ frame_queue_take (FrameQueue *queue, FrameQueueFrame *frame)
   frame->motion_vector_count = queue->motion_vector_counts[frame->index];
   frame->blocks = queue->blocks[frame->index];
   frame->block_count = queue->block_counts[frame->index];
+  frame->transforms = queue->transforms[frame->index];
+  frame->transform_count = queue->transform_counts[frame->index];
   frame->frame_number = queue->frame_numbers[frame->index];
   frame->generation = queue->generation;
   frame->was_taken = true;
@@ -705,6 +783,8 @@ frame_queue_history_move (FrameQueue *queue, s32 direction,
   frame->motion_vector_count = queue->motion_vector_counts[index];
   frame->blocks = queue->blocks[index];
   frame->block_count = queue->block_counts[index];
+  frame->transforms = queue->transforms[index];
+  frame->transform_count = queue->transform_counts[index];
   frame->frame_number = queue->frame_numbers[index];
   frame->generation = queue->generation;
   frame->was_taken = false;
@@ -770,6 +850,8 @@ frame_queue_history_access (FrameQueue *queue, s64 frame_number,
               frame->motion_vector_count = queue->motion_vector_counts[index];
               frame->blocks = queue->blocks[index];
               frame->block_count = queue->block_counts[index];
+              frame->transforms = queue->transforms[index];
+              frame->transform_count = queue->transform_counts[index];
               frame->frame_number = queue->frame_numbers[index];
               frame->generation = queue->generation;
               frame->was_taken = false;

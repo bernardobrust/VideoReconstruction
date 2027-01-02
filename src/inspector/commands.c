@@ -15,7 +15,7 @@ enum
   COMMAND_SPLIT_SCREEN,
   COMMAND_MIRROR_PANES,
   COMMAND_ALIGN_PANES,
-  COMMAND_MOTION_VECTORS,
+  COMMAND_DATA_VIEW,
   COMMAND_TEMPORAL_COHERENCE,
   COMMAND_FULLSCREEN,
   COMMAND_SPEED_UP,
@@ -33,7 +33,7 @@ global const char *const command_names[COMMAND_COUNT] = {
   "SPLIT SCREEN (S)",
   "MIRROR PANES (M)",
   "ALIGN PANES (A)",
-  "MOTION VECTORS (T)",
+  "DATA VIEW (T)",
   "TEMPORAL COHERENCE (OFF)",
   "FULLSCREEN (F)",
   "SPEED UP (UP)",
@@ -487,15 +487,13 @@ commands_execute (PlatformState *platform_state, s32 command)
           pane = split_screen_get_selected_pane ();
           split_screen_adjust_panes ();
           zoom_match_pane (pane, 1 - pane);
-          show_data_overlay[1 - pane] = show_data_overlay[pane];
+          data_view[1 - pane] = data_view[pane];
         }
       break;
-    case COMMAND_MOTION_VECTORS:
+    case COMMAND_DATA_VIEW:
       pane
           = split_screen_is_enabled () ? split_screen_get_selected_pane () : 0;
-      show_data_overlay[pane] = !show_data_overlay[pane];
-      if (split_screen_is_mirrored ())
-        show_data_overlay[1 - pane] = !show_data_overlay[1 - pane];
+      operations_cycle_data_view (pane);
       break;
     case COMMAND_TEMPORAL_COHERENCE:
       temporal_coherence_enabled = !temporal_coherence_enabled;
@@ -528,7 +526,13 @@ commands_name (s32 command, char *buffer, u64 capacity)
   assert (command >= 0 && command < COMMAND_COUNT && buffer != NULL
           && capacity > 0);
 
-  if (command == COMMAND_TEMPORAL_COHERENCE)
+  if (command == COMMAND_DATA_VIEW)
+    snprintf (buffer, capacity, "DATA VIEW (T): %s",
+              operations_data_view_name (
+                  data_view[split_screen_is_enabled ()
+                                ? split_screen_get_selected_pane ()
+                                : 0]));
+  else if (command == COMMAND_TEMPORAL_COHERENCE)
     snprintf (buffer, capacity, "TEMPORAL COHERENCE (%s)",
               temporal_coherence_enabled ? "ON" : "OFF");
   else
