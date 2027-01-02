@@ -13,6 +13,7 @@
 #include "arena.test.h"
 #include "dyn_arr.test.h"
 #include "input.test.h"
+#include "inspector.test.h"
 #include "math.test.h"
 #include "renderer.test.h"
 #include "threading.test.h"
@@ -46,12 +47,13 @@ main (s32 argc, byte **argv)
     }
 
   // Resolve the selected suites before starting the test harness
-  bool dyn_arr, arena, math, input, utility, renderer, threading;
+  bool dyn_arr, arena, math, input, utility, renderer, threading, inspector;
 
   // Whitelist
   if (enabled_tests->count > 0)
     {
-      dyn_arr = arena = math = input = utility = renderer = threading = false;
+      dyn_arr = arena = math = input = utility = renderer = threading
+          = inspector = false;
 
       for (u64 i = 0; i < enabled_tests->count; ++i)
         {
@@ -74,12 +76,16 @@ main (s32 argc, byte **argv)
           if (threading == false
               && strcmp (enabled_tests->items[i], "threading") == 0)
             threading = true;
+          if (inspector == false
+              && strcmp (enabled_tests->items[i], "inspector") == 0)
+            inspector = true;
         }
     }
   // Blacklist
   else
     {
-      dyn_arr = arena = math = input = utility = renderer = threading = true;
+      dyn_arr = arena = math = input = utility = renderer = threading
+          = inspector = true;
 
       for (u64 i = 0; i < disabled_tests->count; ++i)
         {
@@ -97,6 +103,8 @@ main (s32 argc, byte **argv)
             renderer = false;
           if (strcmp (disabled_tests->items[i], "threading") == 0)
             threading = false;
+          if (strcmp (disabled_tests->items[i], "inspector") == 0)
+            inspector = false;
         }
     }
 
@@ -117,6 +125,8 @@ main (s32 argc, byte **argv)
     renderer_all_tests ();
   if (threading)
     threading_all_tests ();
+  if (inspector)
+    inspector_all_tests ();
 
   stop_testing ();
 }

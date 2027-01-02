@@ -102,7 +102,7 @@ Should we test the rendering primitives?
 
 ### Testing
 - [x] Create test fixtures
-- [ ] Use test videos for testing (check if exported data matches expected)
+- [x] Use test videos for testing (check if exported data matches expected)
 
 ### Core
 - [x] Take the video to use as a parameter of the inspector binary
@@ -117,7 +117,7 @@ Should we test the rendering primitives?
 - [x] Render motion vectors on top of the frame
 - [x] Render motion vectors per block (a.k.a. highlight the block)
 - [x] Modify vector color based on magnitude (better than scaling the arrow)
-- [ ] More compression data...
+- [x] More compression data...
 - [x] Next and previous frame
 - [x] Jump to specific frame/time
 - [ ] Video timeline

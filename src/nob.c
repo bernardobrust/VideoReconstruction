@@ -567,6 +567,9 @@ main (s32 argc, byte **argv)
   if (str_eq (*target, "inspector"))
     nob_cmd_append (&compile_cmd, "inspector/load_config.c",
                     "inspector/operations.c", "inspector/playback.c");
+  else if (str_eq (*target, "tests"))
+    nob_cmd_append (&compile_cmd, "inspector/operations.c",
+                    "inspector/playback.c");
 
   // Math
   nob_cmd_append (&compile_cmd, "math/basic.c");
@@ -582,6 +585,7 @@ main (s32 argc, byte **argv)
       nob_cmd_append (&compile_cmd, "tests/utility.test.c");
       nob_cmd_append (&compile_cmd, "tests/renderer.test.c");
       nob_cmd_append (&compile_cmd, "tests/threading.test.c");
+      nob_cmd_append (&compile_cmd, "tests/inspector.test.c");
     }
   else
     nob_cmd_append (&compile_cmd, "ds/dyn_arr.c", "ds/arena.c");
@@ -622,12 +626,13 @@ main (s32 argc, byte **argv)
                   "renderer/motion_vectors.c");
 
   // Decoder
-  if (!str_eq (*target, "tests"))
-    nob_cmd_append (&compile_cmd, "decode/decode.c");
+  nob_cmd_append (&compile_cmd, "decode/decode.c");
   nob_cmd_append (&compile_cmd, "decode/frame_queue.c");
 
   // Exporter
-  if (!str_eq (*target, "tests"))
+  if (str_eq (*target, "tests"))
+    nob_cmd_append (&compile_cmd, "export/compression_export.c");
+  else
     nob_cmd_append (&compile_cmd, "export/export.c",
                     "export/compression_export.c");
 
@@ -645,14 +650,11 @@ main (s32 argc, byte **argv)
                     "-Irenderer", "-Iinput", "-Idecode", "-Iinspector",
                     "-Iexport", "-Ilib/gnu_linux/include");
 
-  // Frame-queue tests include the compression-data structures without linking
-  // the decoder libraries
   if (str_eq (*target, "tests") && is_windows_platform (*platform))
     nob_cmd_append (&compile_cmd, use_msvc ? "/Ilib/windows/include"
                                            : "-Ilib/windows/include");
 
-  // Unit tests skip the codec libraries but still need platform libraries.
-  if (!str_eq (*target, "tests") && is_windows_platform (*platform))
+  if (is_windows_platform (*platform))
     {
       // Modified library pulling
       if (!windows_mod_libs_exist ())
@@ -729,6 +731,10 @@ main (s32 argc, byte **argv)
                       "-lavcodec", "-ldav1d", "-ldl", "-lswscale", "-lavutil",
                       "-lm", "-latomic", "-pthread");
     }
+  else if (str_eq (*target, "tests"))
+    nob_cmd_append (&compile_cmd, "-Llib/gnu_linux/lib", "-lavformat",
+                    "-lavcodec", "-ldav1d", "-ldl", "-lswscale", "-lavutil",
+                    "-lm", "-latomic", "-pthread");
   else if (is_windows_platform (*platform))
     {
       if (use_msvc)

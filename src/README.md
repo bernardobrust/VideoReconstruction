@@ -58,6 +58,7 @@ List of tests (to be expanded):
 - utility: platform serialization and endian helper tests
 - renderer: color, rasterization, geometry, and transparency tests
 - threading: platform independent multithreading and frame/render pooling tests
+- inspector: generated-video export validation, data-view pixel checks, and command input emulation
 
 The generated video fixtures are stored in `test_files/videos/`. Generate them
 with `./nob -target test_data`; this runs every script in `test_files/source/`

@@ -87,6 +87,12 @@ const char *operations_data_view_name (InspectorDataView view);
 void operations_select_inspected_block_details (
     const FrameQueueBlockRect *blocks, s32 block_count,
     const FrameQueueTransform *transforms, s32 transform_count);
+void operations_get_block_details (const AVMotionVector *selected,
+                                   const FrameQueueBlockRect *blocks,
+                                   s32 block_count,
+                                   const FrameQueueTransform *transforms,
+                                   s32 transform_count,
+                                   OperationsBlockDetails *details);
 
 // Save a decoded frame and its motion vectors for rendering
 void operations_on_frame_decoded (RendererPlex *renderer,

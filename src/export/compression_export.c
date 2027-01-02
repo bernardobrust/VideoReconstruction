@@ -135,16 +135,15 @@ write_frame_data (FILE *output, const AVFrame *frame, u64 frame_number)
 }
 
 bool
-export_compression_data_to (const char *video_file, const char *data_file)
+export_compression_data_to_stream (FILE *output, const char *video_file)
 {
   Arena arena = { 0 };
   VideoPlex *video = NULL;
-  FILE *output = NULL;
   bool flushing = false, success = false;
   u64 frame_number = 0;
   s32 decoder_threads;
 
-  if (video_file == NULL || data_file == NULL)
+  if (video_file == NULL || output == NULL)
     return false;
   arena_init (&arena, sizeof (VideoPlex) + _Alignof (VideoPlex));
   decoder_threads = platform_get_logical_core_count () - 3;
@@ -154,13 +153,6 @@ export_compression_data_to (const char *video_file, const char *data_file)
   if (video == NULL)
     goto done;
 
-  output = fopen (data_file, "wb");
-  if (output == NULL)
-    {
-      fprintf (stderr, "Could not open export file %s: %s\n", data_file,
-               strerror (errno));
-      goto done;
-    }
   if (fputs ("VIDEO_RECONSTRUCTION_AV1 1\n", output) < 0)
     goto done;
 
@@ -209,9 +201,32 @@ export_compression_data_to (const char *video_file, const char *data_file)
   success = fflush (output) == 0 && !ferror (output);
 
 done:
-  if (output != NULL && fclose (output) != 0)
-    success = false;
   if (video != NULL)
     shutdown_video (video);
+  arena_release (&arena);
+  return success;
+}
+
+bool
+export_compression_data_to (const char *video_file, const char *data_file)
+{
+  FILE *output;
+  bool success;
+
+  if (video_file == NULL || data_file == NULL)
+    return false;
+
+  output = fopen (data_file, "wb");
+  if (output == NULL)
+    {
+      fprintf (stderr, "Could not open export file %s: %s\n", data_file,
+               strerror (errno));
+      return false;
+    }
+
+  success = export_compression_data_to_stream (output, video_file);
+  if (fclose (output) != 0)
+    success = false;
+
   return success;
 }

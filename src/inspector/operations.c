@@ -251,19 +251,33 @@ operations_select_inspected_block_details (
     const FrameQueueBlockRect *blocks, s32 block_count,
     const FrameQueueTransform *transforms, s32 transform_count)
 {
+  operations_get_block_details (&inspected_block, blocks, block_count,
+                                transforms, transform_count,
+                                &inspected_block_details);
+}
+
+void
+operations_get_block_details (const AVMotionVector *selected,
+                              const FrameQueueBlockRect *blocks,
+                              s32 block_count,
+                              const FrameQueueTransform *transforms,
+                              s32 transform_count,
+                              OperationsBlockDetails *details)
+{
   const FrameQueueBlockRect *block;
   const FrameQueueTransform *transform;
   s64 center_x, center_y;
   u64 area, smallest_area;
   s32 i;
 
-  assert ((blocks != NULL || block_count == 0) && block_count >= 0
+  assert (selected != NULL && details != NULL
+          && (blocks != NULL || block_count == 0) && block_count >= 0
           && (transforms != NULL || transform_count == 0)
           && transform_count >= 0);
 
-  inspected_block_details = (OperationsBlockDetails){ 0 };
-  center_x = (s64)inspected_block.dst_x + inspected_block.w / 2;
-  center_y = (s64)inspected_block.dst_y + inspected_block.h / 2;
+  *details = (OperationsBlockDetails){ 0 };
+  center_x = (s64)selected->dst_x + selected->w / 2;
+  center_y = (s64)selected->dst_y + selected->h / 2;
   smallest_area = UINT64_MAX;
   for (i = 0; i < block_count; ++i)
     {
@@ -275,23 +289,19 @@ operations_select_inspected_block_details (
       area = (u64)block->w * block->h;
       if (area < smallest_area)
         {
-          inspected_block_details.has_compression_block = true;
-          inspected_block_details.flags = block->flags;
-          inspected_block_details.prediction_mode[0]
-              = block->prediction_mode[0];
-          inspected_block_details.prediction_mode[1]
-              = block->prediction_mode[1];
-          inspected_block_details.partition = block->partition;
-          inspected_block_details.partition_level = block->partition_level;
-          inspected_block_details.reference[0] = block->reference[0];
-          inspected_block_details.reference[1] = block->reference[1];
-          inspected_block_details.temporal_offset[0]
-              = block->temporal_offset[0];
-          inspected_block_details.temporal_offset[1]
-              = block->temporal_offset[1];
-          inspected_block_details.reference_slot[0] = block->reference_slot[0];
-          inspected_block_details.reference_slot[1] = block->reference_slot[1];
-          inspected_block_details.n_references = block->n_references;
+          details->has_compression_block = true;
+          details->flags = block->flags;
+          details->prediction_mode[0] = block->prediction_mode[0];
+          details->prediction_mode[1] = block->prediction_mode[1];
+          details->partition = block->partition;
+          details->partition_level = block->partition_level;
+          details->reference[0] = block->reference[0];
+          details->reference[1] = block->reference[1];
+          details->temporal_offset[0] = block->temporal_offset[0];
+          details->temporal_offset[1] = block->temporal_offset[1];
+          details->reference_slot[0] = block->reference_slot[0];
+          details->reference_slot[1] = block->reference_slot[1];
+          details->n_references = block->n_references;
           smallest_area = area;
         }
     }
@@ -306,11 +316,11 @@ operations_select_inspected_block_details (
           || center_y >= (s64)transform->y + transform->h)
         continue;
 
-      inspected_block_details.has_transform = true;
-      inspected_block_details.transform_type = transform->type;
-      inspected_block_details.transform_plane = transform->plane;
-      inspected_block_details.transform_w = transform->w;
-      inspected_block_details.transform_h = transform->h;
+      details->has_transform = true;
+      details->transform_type = transform->type;
+      details->transform_plane = transform->plane;
+      details->transform_w = transform->w;
+      details->transform_h = transform->h;
       break;
     }
 }
